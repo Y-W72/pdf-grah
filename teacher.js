@@ -144,3 +144,361 @@ function saveToken(token, remember, session, local) {
 }
 function loadToken(session, local) { return session.getItem(TOKEN_KEY) || local.getItem(TOKEN_KEY) || null; }
 function clearToken(session, local) { session.removeItem(TOKEN_KEY); local.removeItem(TOKEN_KEY); }
+
+/* 저장 중에 다시 부르면 null (두 번 저장 방지) */
+function buildSaver(repo) {
+  var busy = false;
+  return function (content, sha) {
+    if (busy) return null;
+    busy = true;
+    return repo.save(content, sha).then(
+      function (r) { busy = false; return r; },
+      function (e) { busy = false; throw e; });
+  };
+}
+
+/* ========== 5. 교사 화면 ========== */
+
+var TABS = [['hard', '고난도'], ['test', '중단원 점검'], ['cards', '개념 카드'], ['reading', '읽기 자료'], ['auto', '자동 문제 보기']];
+var ERROR_TEXT = {
+  auth: '토큰이 틀렸거나 만료됐어요. 토큰을 다시 확인해 주세요.',
+  forbidden: '이 토큰으로는 읽거나 저장할 수 없어요. Y-W72 계정의 토큰인지, pdf-grah 저장소에 Contents: Read and write 권한이 있는지 확인해 주세요.',
+  conflict: '다른 곳에서 먼저 바뀌었어요. 「새로 불러오기」를 누른 뒤 다시 저장해 주세요. 쓰던 내용은 그대로 있어요.',
+  network: 'GitHub에 연결하지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  format: '저장소의 content.js 형식이 달라 읽지 못했어요.'
+};
+
+function clone(v) { return JSON.parse(JSON.stringify(v)); }
+function webStore(name) {
+  try { var s = window[name]; s.getItem(TOKEN_KEY); return s; }
+  catch (e) { return { getItem: function () { return null; }, setItem: function () {}, removeItem: function () {} }; }
+}
+
+function startTeacher(root) {
+  var session = webStore('sessionStorage'), local = webStore('localStorage');
+  var T = null;   // 로그인 뒤 상태
+
+  function fetchFn(url, opt) { return window.fetch(url, opt); }
+  function note(text, cls) { return el('div', cls || 'note', escapeHtml(text)); }
+  function itemName(path) {
+    if (path[0] === 'hard') return '고난도 ' + path[1] + '-' + (path[2] + 1);
+    if (path[0] === 'unitTest') return '점검 ' + (path[1] + 1);
+    if (path[0] === 'cards') return '개념 카드 ' + path[1];
+    if (path[0] === 'keyAnswer') return '핵심 질문의 답';
+    return '읽기 자료 ' + (path[1] + 1);
+  }
+  function getAt(c, path) { return path.reduce(function (o, k) { return o[k]; }, c); }
+  function setAt(c, path, value) {
+    var o = c;
+    for (var i = 0; i < path.length - 1; i++) o = o[path[i]];
+    o[path[path.length - 1]] = value;
+  }
+  function dirty() { return Boolean(T && T.edit && JSON.stringify(T.edit.draft) !== JSON.stringify(getAt(T.content, T.edit.path))); }
+  function mayDiscard() { return !dirty() || window.confirm('저장하지 않은 내용이 있어요. 버릴까요?'); }
+  window.addEventListener('beforeunload', function (e) { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ----- 로그인 ----- */
+  function showLogin(message) {
+    T = null; root.innerHTML = '';
+    root.appendChild(el('h1', '', '교사용'));
+    var form = el('form', 'card');
+    form.appendChild(el('label', '', 'GitHub 토큰'));
+    var input = el('input'); input.type = 'password'; input.autocomplete = 'off';
+    form.appendChild(input);
+    var rememberLabel = el('label', 'check');
+    var remember = el('input'); remember.type = 'checkbox';
+    rememberLabel.appendChild(remember);
+    rememberLabel.appendChild(document.createTextNode(' 이 컴퓨터에 기억 (교실 공용 PC에서는 끄세요)'));
+    form.appendChild(rememberLabel);
+    var go = el('button', 'wide primary', '로그인'); go.type = 'submit';
+    form.appendChild(go);
+    var status = el('div');
+    if (message) status.appendChild(note(message, 'note'));
+    form.appendChild(status);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var token = input.value.trim();
+      if (!token) return;
+      go.disabled = true; status.innerHTML = '확인하는 중…';
+      connect(token, function () { saveToken(token, remember.checked, session, local); },
+        function (err) { go.disabled = false; status.innerHTML = ''; status.appendChild(note(ERROR_TEXT[err.code] || ERROR_TEXT.network)); });
+    });
+    root.appendChild(form);
+    root.appendChild(el('div', 'note',
+      '<b>처음이신가요? 토큰 만드는 방법</b><ol>' +
+      '<li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub 토큰 만들기 화면</a>을 엽니다 (Fine-grained token).</li>' +
+      '<li>이름을 적고 만료일(Expiration)을 정합니다.</li>' +
+      '<li>Repository access → <b>Only select repositories</b> → <b>pdf-grah</b></li>' +
+      '<li>Permissions → Repository permissions → <b>Contents: Read and write</b></li>' +
+      '<li>Generate token → 나온 글자를 복사해 위에 붙여 넣습니다.</li></ol>' +
+      '토큰은 비밀번호와 같아요. 다른 사람에게 보내지 마세요.'));
+    root.appendChild(el('a', 'link', '← 학생 화면')).href = 'index.html';
+  }
+
+  function connect(token, onOk, onFail) {
+    var repo = createRepo(fetchFn, token);
+    repo.verify().then(function () { return repo.load(); }).then(function (r) {
+      onOk();
+      T = { repo: repo, saver: buildSaver(repo), content: r.content, sha: r.sha, tab: 'hard', edit: null, message: '', auto: { unit: 1, stage: 1 } };
+      render();
+    }).catch(onFail);
+  }
+
+  /* ----- 공통 ----- */
+  function render() {
+    root.innerHTML = '';
+    var bar = el('div', 'topbar');
+    bar.appendChild(el('span', 'title', '교사용'));
+    bar.appendChild(button('로그아웃', 'link', function () {
+      if (!mayDiscard()) return;
+      clearToken(session, local); showLogin();
+    }));
+    root.appendChild(bar);
+    var tabs = el('div', 'chips');
+    TABS.forEach(function (t) {
+      tabs.appendChild(button(t[1], 'chip' + (T.tab === t[0] ? ' open' : ''), function () {
+        if (!mayDiscard()) return;
+        T.tab = t[0]; T.edit = null; T.message = ''; render();
+      }));
+    });
+    root.appendChild(tabs);
+    if (T.message) root.appendChild(note(T.message));
+    if (T.tab === 'hard') {
+      [1, 2, 3, 4].forEach(function (u) {
+        root.appendChild(el('h2', 'group', u + '. ' + UNIT_NAMES[u]));
+        T.content.hard[u].forEach(function (q, i) { item(['hard', u, i]); });
+      });
+    } else if (T.tab === 'test') {
+      T.content.unitTest.forEach(function (q, i) { item(['unitTest', i]); });
+    } else if (T.tab === 'cards') {
+      [1, 2, 3, 4].forEach(function (u) { item(['cards', u]); });
+    } else if (T.tab === 'reading') {
+      item(['keyAnswer']);
+      T.content.extras.forEach(function (x, i) { item(['extras', i]); });
+    } else showAuto();
+  }
+
+  function samePath(a, b) { return a.join('/') === b.join('/'); }
+
+  /* ----- 보기 ----- */
+  function questionView(q) {
+    var html = '<div>' + mathBlock(q.prompt) + '</div>';
+    if (q.figure) html += '<div class="figure-box">' + q.figure + '</div>';
+    if (q.choices) html += '<ol>' + q.choices.map(function (c) { return '<li>' + renderMath(c) + '</li>'; }).join('') + '</ol>';
+    var answer;
+    try { answer = answerText(q); } catch (e) { answer = '(정답 없음)'; }
+    html += '<div>정답: <b>' + answer + '</b></div>';
+    html += '<div class="small">도움말: ' + mathBlock(q.hint || '') + '</div>';
+    html += '<div class="small">풀이: ' + mathBlock(q.solution || '') + '</div>';
+    return html;
+  }
+  function itemView(path, v) {
+    if (path[0] === 'hard' || path[0] === 'unitTest') return questionView(v);
+    if (path[0] === 'cards') return '<b>' + escapeHtml(v.title) + '</b><ul>' + v.points.map(function (p) { return '<li>' + renderMath(p) + '</li>'; }).join('') + '</ul>';
+    if (path[0] === 'keyAnswer') return mathBlock(v);
+    return '<b>' + escapeHtml(v.title) + '</b><div>' + mathBlock(v.body) + '</div>';
+  }
+  function item(path) {
+    var box = el('div', 'review');
+    var name = itemName(path);
+    if (path[0] === 'unitTest') { var t = getAt(T.content, path); name += ' · ' + UNIT_NAMES[t.unit] + ' · ' + t.level; }
+    box.appendChild(el('div', 'item-name', escapeHtml(name)));
+    if (T.edit && samePath(T.edit.path, path)) editor(box);
+    else {
+      box.appendChild(el('div', '', itemView(path, getAt(T.content, path))));
+      box.appendChild(button('고치기', 'link', function () {
+        if (!mayDiscard()) return;
+        T.edit = { path: path, draft: clone(getAt(T.content, path)) }; T.message = ''; render();
+      }));
+    }
+    root.appendChild(box);
+  }
+
+  /* ----- 고치기 ----- */
+  function editor(box) {
+    var path = T.edit.path, lastField = null;
+    var preview = el('div', 'hint'), errorsBox = el('div');
+    var fields = el('div');
+
+    function refresh() {
+      var v = T.edit.draft;
+      try { preview.innerHTML = itemView(path, v); } catch (e) { preview.innerHTML = '(미리보기를 만들 수 없어요)'; }
+    }
+    function field(label, value, rows, onInput) {
+      fields.appendChild(el('label', '', label));
+      var f = el(rows ? 'textarea' : 'input');
+      if (rows) f.rows = rows;
+      f.value = value;
+      f.addEventListener('input', function () { onInput(f.value); refresh(); });
+      f.addEventListener('focus', function () { lastField = f; });
+      fields.appendChild(f);
+      return f;
+    }
+    function insert(before, after) {
+      var f = lastField;
+      if (!f) return;
+      var a = f.selectionStart, b = f.selectionEnd, picked = f.value.slice(a, b);
+      f.value = f.value.slice(0, a) + before + picked + after + f.value.slice(b);
+      f.focus();
+      f.selectionStart = f.selectionEnd = a + before.length + picked.length;
+      f.dispatchEvent(new Event('input'));
+    }
+    function select(label, options, value, onChange) {
+      fields.appendChild(el('label', '', label));
+      var s = el('select');
+      options.forEach(function (o) { var op = el('option', '', escapeHtml(o[1])); op.value = o[0]; s.appendChild(op); });
+      s.value = value;
+      s.addEventListener('change', function () { onChange(s.value); });
+      fields.appendChild(s);
+    }
+
+    function questionFields() {
+      var q = T.edit.draft;
+      field('문제', q.prompt, 3, function (v) { q.prompt = v; });
+      select('답 방식', Object.keys(KIND_NAMES).map(function (k) { return [k, KIND_NAMES[k]]; }), q.kind, function (kind) {
+        q.kind = kind;
+        delete q.noRoot; delete q.choices;
+        if (kind === 'choice') { q.choices = ['', '']; q.answer = -1; }
+        else if (kind === 'multi') { q.choices = ['', '']; q.answer = []; }
+        else q.answer = '';
+        build();
+      });
+      if (q.kind === 'input') {
+        field('정답 (예: ±7, √5, 3/4, 1+√3)', q.answer, 0, function (v) { q.answer = v; });
+        var label = el('label', 'check'), box2 = el('input'); box2.type = 'checkbox'; box2.checked = Boolean(q.noRoot);
+        box2.addEventListener('change', function () { if (box2.checked) q.noRoot = true; else delete q.noRoot; refresh(); });
+        label.appendChild(box2); label.appendChild(document.createTextNode(' 학생이 근호(√) 없이 써야 함'));
+        fields.appendChild(label);
+      } else if (q.kind === 'compare') {
+        select('정답', [['', '고르세요'], ['<', '<'], ['=', '='], ['>', '>']], q.answer, function (v) { q.answer = v; refresh(); });
+      } else {
+        var multi = q.kind === 'multi';
+        fields.appendChild(el('label', '', '보기 (정답에 표시하세요)'));
+        q.choices.forEach(function (c, i) {
+          var row = el('div', 'choice-row');
+          var mark = el('input'); mark.type = multi ? 'checkbox' : 'radio'; mark.name = 'right';
+          mark.checked = multi ? q.answer.indexOf(i) >= 0 : q.answer === i;
+          mark.addEventListener('change', function () {
+            if (!multi) q.answer = i;
+            else if (mark.checked) q.answer = q.answer.concat([i]).sort();
+            else q.answer = q.answer.filter(function (k) { return k !== i; });
+            refresh();
+          });
+          var text = el('input'); text.value = c;
+          text.addEventListener('input', function () { q.choices[i] = text.value; refresh(); });
+          text.addEventListener('focus', function () { lastField = text; });
+          row.appendChild(mark); row.appendChild(text);
+          row.appendChild(button('✕', 'key', function () {
+            q.choices.splice(i, 1);
+            if (multi) q.answer = q.answer.filter(function (k) { return k !== i; }).map(function (k) { return k > i ? k - 1 : k; });
+            else q.answer = q.answer === i ? -1 : (q.answer > i ? q.answer - 1 : q.answer);
+            build();
+          }));
+          fields.appendChild(row);
+        });
+        fields.appendChild(button('+ 보기 추가', 'link', function () { q.choices.push(''); build(); }));
+      }
+      field('도움말', q.hint, 3, function (v) { q.hint = v; });
+      field('풀이', q.solution, 3, function (v) { q.solution = v; });
+    }
+
+    function build() {
+      fields.innerHTML = ''; lastField = null;
+      if (path[0] === 'hard' || path[0] === 'unitTest') questionFields();
+      else if (path[0] === 'cards') {
+        field('제목', T.edit.draft.title, 0, function (v) { T.edit.draft.title = v; });
+        field('요점 (한 줄에 하나씩)', T.edit.draft.points.join('\n'), 8, function (v) {
+          T.edit.draft.points = v.split('\n').filter(function (l) { return l.trim() !== ''; });
+        });
+      } else if (path[0] === 'keyAnswer') field('내용', T.edit.draft, 8, function (v) { T.edit.draft = v; });
+      else {
+        field('제목', T.edit.draft.title, 0, function (v) { T.edit.draft.title = v; });
+        field('본문', T.edit.draft.body, 8, function (v) { T.edit.draft.body = v; });
+      }
+      refresh();
+    }
+
+    var tools = el('div', 'chips');
+    [['√( )', '√(', ')'], ['{분/모}', '{', '/}'], ['²', '²', ''], ['±', '±', ''], ['−', '−', ''], ['○', '○', ''], ['π', 'π', '']].forEach(function (t) {
+      var b = button(t[0], 'chip', function () { insert(t[1], t[2]); });
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // 입력칸의 커서 유지
+      tools.appendChild(b);
+    });
+    box.appendChild(el('div', 'small', '수식 넣기: 입력칸을 누른 뒤 아래 버튼을 쓰세요.'));
+    box.appendChild(tools);
+    build();
+    box.appendChild(fields);
+    box.appendChild(el('label', '', '학생에게 보이는 모습'));
+    box.appendChild(preview);
+    box.appendChild(errorsBox);
+
+    var save = button('저장', 'wide primary', function () {
+      var full = clone(T.content);
+      setAt(full, path, T.edit.draft);
+      var errors = validateContent(full);
+      errorsBox.innerHTML = '';
+      if (errors.length) { errorsBox.appendChild(el('div', 'feedback wrong', errors.map(escapeHtml).join('<br>'))); return; }
+      if (!dirty()) { errorsBox.appendChild(note('바뀐 내용이 없어요.')); return; }
+      if (!window.confirm('「' + itemName(path) + '」을(를) 저장할까요? 학생 화면에 반영됩니다.')) return;
+      var job = T.saver(full, T.sha), state = T;
+      if (!job) return;
+      save.disabled = true; save.textContent = '저장하는 중…';
+      job.then(function (r) {
+        if (T !== state) return;
+        T.content = full; T.sha = r.sha;
+        if (T.edit && samePath(T.edit.path, path)) T.edit = null;   // 그 사이 다른 항목을 고치기 시작했으면 그대로 둠
+        T.message = '저장했어요. 학생 화면에는 1~10분 뒤 반영됩니다.';
+        render(); window.scrollTo(0, 0);
+      }, function (err) {
+        save.disabled = false; save.textContent = '저장';
+        errorsBox.innerHTML = '';
+        errorsBox.appendChild(el('div', 'feedback wrong', escapeHtml(ERROR_TEXT[err.code] || ERROR_TEXT.network)));
+        if (err.code === 'conflict') errorsBox.appendChild(button('새로 불러오기', 'wide', function () {
+          state.repo.load().then(function (r) {
+            state.content = r.content; state.sha = r.sha;
+            state.message = '새로 불러왔어요. 고치던 항목을 확인하고 다시 저장해 주세요.';
+            render();
+          }, function (e) { errorsBox.appendChild(note(ERROR_TEXT[e.code] || ERROR_TEXT.network)); });
+        }));
+      });
+    });
+    box.appendChild(save);
+    box.appendChild(button('취소', 'wide', function () { if (!mayDiscard()) return; T.edit = null; render(); }));
+  }
+
+  /* ----- 자동 문제 보기 ----- */
+  function showAuto() {
+    var pickRow = el('div', 'chips');
+    [1, 2, 3, 4].forEach(function (u) {
+      pickRow.appendChild(button(u + '. ' + UNIT_NAMES[u], 'chip' + (T.auto.unit === u ? ' open' : ''), function () { T.auto.unit = u; render(); }));
+    });
+    root.appendChild(pickRow);
+    var stageRow = el('div', 'chips group');
+    [1, 2].forEach(function (s) {
+      stageRow.appendChild(button(STAGE_NAMES[s], 'chip' + (T.auto.stage === s ? ' open' : ''), function () { T.auto.stage = s; render(); }));
+    });
+    stageRow.appendChild(button('새로 뽑기', 'chip', render));
+    root.appendChild(stageRow);
+    root.appendChild(el('div', 'small', '유형마다 한 문제씩 예시예요. 이 문제들은 컴퓨터가 만들어서 여기서 고칠 수 없어요.'));
+    GENERATORS[T.auto.unit][T.auto.stage].forEach(function (gen) {
+      root.appendChild(el('div', 'review', questionView(gen(Math.random))));
+    });
+  }
+
+  var token = loadToken(session, local);
+  if (!token) showLogin();
+  else {
+    root.innerHTML = '로그인 확인 중…';
+    connect(token, function () {}, function (err) {
+      if (err.code === 'auth') clearToken(session, local);
+      showLogin(ERROR_TEXT[err.code] || ERROR_TEXT.network);
+    });
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', function () {
+    var root = document.getElementById('teacher');
+    if (root) startTeacher(root);
+  });
+}

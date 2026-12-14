@@ -521,13 +521,16 @@ function showHome() {
       progress = emptyProgress(); saveProgress(storage, progress); showHome();
     }
   }));
+  var teacher = el('a', 'teacher-link', '교사용');
+  teacher.href = 'teacher.html';
+  root.appendChild(teacher);
 }
 
 function showCard(unit, next) {
   var root = screen(), c = CARDS[unit];
   root.appendChild(topBar('개념 카드'));
   var card = el('div', 'card');
-  card.appendChild(el('h2', '', unit + '. ' + c.title));
+  card.appendChild(el('h2', '', unit + '. ' + escapeHtml(c.title)));
   var ul = el('ul');
   c.points.forEach(function (p) { ul.appendChild(el('li', '', renderMath(p))); });
   card.appendChild(ul);
@@ -541,7 +544,7 @@ function showRetryIntro(unit, cont) {
   root.appendChild(topBar('다시 연습'));
   root.appendChild(el('div', 'note', '3번 연속으로 틀렸어요. 괜찮아요! 개념을 다시 보고, <b>도움말을 보며 3문제</b>를 연습한 뒤 다시 도전해요.'));
   var card = el('div', 'card'), ul = el('ul');
-  card.appendChild(el('h2', '', c.title));
+  card.appendChild(el('h2', '', escapeHtml(c.title)));
   c.points.forEach(function (p) { ul.appendChild(el('li', '', renderMath(p))); });
   card.appendChild(ul);
   root.appendChild(card);
@@ -739,7 +742,7 @@ function showExtras() {
   root.appendChild(button('지오지브라로 √2를 수직선에 찍어 보기', 'wide primary', showGeoGebra));
   EXTRAS.forEach(function (x) {
     var box = el('div', 'reading');
-    box.appendChild(el('h2', '', x.title));
+    box.appendChild(el('h2', '', escapeHtml(x.title)));
     box.appendChild(el('div', '', mathBlock(x.body)));
     root.appendChild(box);
   });

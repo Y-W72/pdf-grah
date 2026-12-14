@@ -328,6 +328,16 @@ test('기억 안 함이면 창을 닫으면 사라지는 곳에만', function ()
   clearToken(s, l); eq(loadToken(s, l), null);
 });
 
+// ---------- 교사 화면: 저장 버튼 ----------
+testAsync('저장 중에 다시 눌러도 한 번만', function () {
+  var count = 0, done;
+  var saver = buildSaver({ save: function () { count++; return new Promise(function (r) { done = r; }); } });
+  var first = saver({}, 's'), second = saver({}, 's');
+  eq(second, null); eq(count, 1);
+  done({ sha: 'n' });
+  return first.then(function () { var third = saver({}, 'n'); eq(count, 2); done({ sha: 'm' }); return third; });
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   Promise.all(__pending).then(function () {
