@@ -96,3 +96,45 @@ table.sqtable th { background: #e8f5e9; }
 .choice-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .choice-row .key { padding: 6px 10px; font-size: 14px; }
 .teacher-link { display: block; text-align: center; margin-top: 16px; font-size: 13px; color: #98a2b3; }
+
+/* ===== 디자인: 모눈 노트 (위의 기본 모양을 덮어씁니다) ===== */
+:root { --ink: #1d2b53; --paper: #fbfaf4; --grid: #dfe7f2; --coral: #ff6b57; --marker: #ffe66d; }
+body {
+  color: var(--ink); background-color: var(--paper);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+h1 { width: fit-content; background: linear-gradient(transparent 55%, var(--marker) 55%); }
+.topbar .title { color: var(--ink); }
+.small { color: #5b6684; }
+.link, .item-name { color: #2b4acb; }
+.dots { color: var(--coral); }
+
+.unit, .prompt, .card, .reading { background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); }
+.unit, .reading { margin-top: 16px; }
+.bigq { background: #fff; border-radius: 4px; border-left: 5px solid var(--coral); box-shadow: 2px 2px 0 #1d2b5322; }
+.figure-box, .review { background: #fff; border: 1px solid #c3cbdc; border-radius: 8px; }
+.note, .hint { border-radius: 6px; }
+.hint { background: #fff6b8; border-left: 4px solid var(--ink); }
+
+.wide { border: 1.5px solid var(--ink); border-radius: 8px; box-shadow: 3px 3px 0 var(--ink); }
+.primary { background: var(--coral); border-color: var(--ink); color: #fff; }
+.primary:disabled { background: #ffc2b8; border-color: #c3cbdc; box-shadow: none; }
+.wide:disabled { box-shadow: none; }
+.wide:active:not(:disabled), .key:active { transform: translate(1px, 1px); box-shadow: none; }
+
+.chip { border: 1.5px solid #c3cbdc; border-radius: 6px; background: #fff; color: #8a93a8; }
+.chip.open { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip.done { background: var(--marker); border-color: var(--ink); color: var(--ink); }
+
+.display { border: none; border-bottom: 3px solid var(--coral); border-radius: 4px; }
+.key { border: 1.5px solid var(--ink); border-radius: 8px; }
+.key:active { background: #fff6b8; }
+.choice { border: 1.5px solid var(--ink); border-radius: 8px; }
+.choice.on { border: 2.5px solid var(--coral); background: #fff1ee; }
+table.sqtable th { background: #fff6b8; }
+table.map td, table.map th, table.sqtable td, table.sqtable th { border-color: #9aa5c0; }
+
+/* 교사 화면은 색만 맞추고 단순하게 */
+#teacher .card { box-shadow: none; }
+#teacher .chip:not(.open) { color: var(--ink); }

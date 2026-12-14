@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>디자인 시안 3가지</title>
+<link rel="stylesheet" href="../../vendor/katex/katex.min.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:#ddd;font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif;line-height:1.55}
+body>h1{font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin-bottom:28px}
+.name{font-weight:bold;margin:0 0 6px}
+.phone{width:320px;border-radius:22px;padding:16px;box-shadow:0 4px 16px #0003}
+.phone h2{margin:0;font-size:22px}
+.q{padding:12px 14px;margin-top:10px;font-size:15px}
+.unit{padding:12px;margin-top:10px}
+.unit b{display:block;margin-bottom:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 10px;font-size:13px}
+.top{display:flex;justify-content:space-between;font-size:13px;font-weight:bold}
+.prompt{padding:18px 14px;margin-top:10px;font-size:17px}
+.display{margin-top:10px;padding:10px;text-align:center;font-size:21px}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.key{padding:10px 0;text-align:center;font-size:17px}
+.go{margin-top:10px;padding:11px;text-align:center;font-weight:bold}
+
+/* A 모눈 노트 */
+.a{color:#1d2b53;background:#fbfaf4 linear-gradient(#dfe7f2 1px,transparent 1px) 0 0/20px 20px;background-image:linear-gradient(#dfe7f2 1px,transparent 1px),linear-gradient(90deg,#dfe7f2 1px,transparent 1px)}
+.a h2 span{background:linear-gradient(transparent 55%,#ffe66d 55%)}
+.a .q{background:#fff;border-left:5px solid #ff6b57;box-shadow:2px 2px 0 #1d2b5322}
+.a .unit,.a .prompt{background:#fff;border:1.5px solid #1d2b53;border-radius:8px;box-shadow:3px 3px 0 #1d2b53}
+.a .chip{border:1.5px solid #c3cbdc;border-radius:6px;color:#8a93a8;background:#fff}
+.a .chip.open{background:#1d2b53;border-color:#1d2b53;color:#fff}
+.a .chip.done{background:#ffe66d;border-color:#1d2b53;color:#1d2b53}
+.a .display{background:#fff;border-bottom:3px solid #ff6b57}
+.a .key{background:#fff;border:1.5px solid #1d2b53;border-radius:8px}
+.a .go{background:#ff6b57;color:#fff;border-radius:8px;box-shadow:3px 3px 0 #1d2b53}
+.a .hi{color:#ff6b57}
+
+/* B 칠판 */
+.b{color:#f4f1e8;background:#214b3f;border:8px solid #8a6240}
+.b h2{color:#fff}
+.b .q{border:2px dashed #f7d774;border-radius:10px;color:#f7d774}
+.b .unit,.b .prompt{border:1.5px solid #ffffff55;border-radius:12px;background:#ffffff0d}
+.b .chip{border:1px solid #ffffff44;border-radius:20px;color:#ffffff66}
+.b .chip.open{background:#f7d774;border-color:#f7d774;color:#214b3f;font-weight:bold}
+.b .chip.done{border-color:#a8e6a1;color:#a8e6a1}
+.b .display{border-bottom:2px solid #f7d774}
+.b .key{border:1px solid #ffffff55;border-radius:10px}
+.b .go{background:#f7d774;color:#214b3f;border-radius:24px}
+.b .hi{color:#f7d774}
+
+/* C 색깔 카드 */
+.c{color:#23213a;background:#f5f3ff}
+.c h2{font-size:24px}
+.c .q{background:linear-gradient(135deg,#6c5ce7,#a55eea);color:#fff;border-radius:18px}
+.c .unit{border-radius:18px;background:#fff;box-shadow:0 6px 14px #23213a14;border-top:6px solid var(--u)}
+.c .unit b{color:var(--u)}
+.c .chip{border-radius:20px;background:#f0eef8;color:#a3a0b8}
+.c .chip.open{background:var(--u,#6c5ce7);color:#fff;font-weight:bold}
+.c .chip.done{background:#dcf7e6;color:#1c7c46}
+.c .prompt,.c .display{background:#fff;border-radius:18px;box-shadow:0 6px 14px #23213a14}
+.c .key{background:#fff;border-radius:14px;box-shadow:0 3px 0 #d9d5ef}
+.c .go{background:#6c5ce7;color:#fff;border-radius:16px;box-shadow:0 4px 0 #4b3fc0}
+.c .hi{color:#6c5ce7}
+</style>
+</head>
+<body>
+<h1>디자인 시안 — 모양만 보는 미리보기입니다 (눌러도 작동하지 않아요)</h1>
+<div class="row" id="home"></div>
+<div class="row" id="solve"></div>
+<script src="../../vendor/katex/katex.min.js"></script>
+<script>
+var THEMES = [['a', 'A. 모눈 노트 (추천)'], ['b', 'B. 칠판'], ['c', 'C. 색깔 카드']];
+function k(t) { return katex.renderToString(t, { throwOnError: false }); }
+var units = [['1. 제곱근의 뜻', ['done', 'done', 'done'], '#6c5ce7'], ['2. 제곱근의 성질', ['done', 'open', ''], '#e8734a'],
+  ['3. 무리수와 실수', ['open', '', ''], '#1f9d8a'], ['4. 실수의 대소 관계', ['open', '', ''], '#d9487d']];
+var stages = ['① 기본', '② 보충', '③ 고난도'];
+var home = '<h2><span>제곱근과 실수</span></h2><div class="q">넓이를 2배로 확대 복사하는데 왜 200%가 아니라 <b>141.4%</b>일까?</div>' +
+  units.map(function (u) {
+    return '<div class="unit" style="--u:' + u[2] + '"><b>' + u[0] + '</b><div class="chips">' +
+      u[1].map(function (s, i) { return '<span class="chip ' + s + '">' + stages[i] + '</span>'; }).join('') + '</div></div>';
+  }).join('');
+var solve = '<div class="top"><span>← 처음</span><span>제곱근의 뜻 · ① 기본</span><span class="hi">●●○</span></div>' +
+  '<div class="prompt">' + k('26') + '의 양의 제곱근을 근호를 사용하여 나타내시오.</div>' +
+  '<div class="display">' + k('\\sqrt{26}') + '</div><div class="pad">' +
+  '7 8 9 √ ± 4 5 6 ( ) 1 2 3 + −'.split(' ').map(function (c) { return '<span class="key">' + c + '</span>'; }).join('') +
+  '</div><div class="go">확인</div>';
+[['home', home], ['solve', solve]].forEach(function (p) {
+  document.getElementById(p[0]).innerHTML = THEMES.map(function (t) {
+    return '<div><p class="name">' + t[1] + '</p><div class="phone ' + t[0] + '">' + p[1] + '</div></div>';
+  }).join('');
+});
+</script>
+</body>
+</html>
