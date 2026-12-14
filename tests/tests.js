@@ -247,6 +247,27 @@ test('개념 카드', function () {
   [1, 2, 3, 4].forEach(function (u) { eq(Boolean(CARDS[u].title && CARDS[u].points.length >= 1), true); });
 });
 
+// ---------- 교사 화면: 내용 검사·직렬화 ----------
+function copy() { return JSON.parse(JSON.stringify(CONTENT)); }
+test('지금 내용은 통과', function () { eq(validateContent(copy()), []); });
+test('읽을 수 없는 정답', function () { var c = copy(); c.hard[1][0].answer = '√'; eq(validateContent(c).length, 1); eq(validateContent(c)[0].indexOf('고난도 1-1'), 0); });
+test('근호 없이 문제에 근호 정답', function () { var c = copy(); c.hard[1][1].answer = '√4'; eq(validateContent(c).length, 1); });
+test('종류를 바꾸고 옛 정답', function () { var c = copy(); c.hard[1][0].kind = 'choice'; c.hard[1][0].choices = ['1', '2']; eq(validateContent(c).length, 1); });
+test('모두 고르기 중복·범위 밖', function () {
+  var c = copy(); c.hard[3][1].answer = [0, 0]; eq(validateContent(c).length, 1);
+  c.hard[3][1].answer = [9]; eq(validateContent(c).length, 1);
+});
+test('부등호 문제에 ○ 없음', function () { var c = copy(); c.unitTest[9].prompt = '4와 √15를 비교하시오.'; eq(validateContent(c).length, 1); });
+test('빈칸과 개수', function () {
+  var c = copy(); c.cards[1].points = []; eq(validateContent(c).length, 1);
+  c = copy(); c.hard[2].pop(); eq(validateContent(c).length, 1);
+  c = copy(); c.extras[0].body = '  '; eq(validateContent(c).length, 1);
+  c = copy(); c.unitTest[0].level = '발전'; eq(validateContent(c).length, 1);
+});
+test('왕복', function () { var c = copy(); c.hard[1][0].prompt = 'a<b "따옴표"\n;\n// END CONTENT'; eq(parseContent(serializeContent(c)), c); });
+test('저장 파일도 전역 이름을 잇는다', function () { eq(serializeContent(copy()).indexOf('var HARD = CONTENT.hard') > 0, true); });
+test('다른 형식', function () { var ok = false; try { parseContent('alert(1)'); } catch (e) { ok = true; } eq(ok, true); });
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   document.getElementById('summary').textContent = '통과 ' + __passed + ' / 실패 ' + __failed.length;
