@@ -184,6 +184,45 @@ test('단계 안에서 같은 유형 이름이 겹치지 않음', function () {
   }); });
 });
 
+// ---------- Task 5: 고난도·점검 문제·개념 카드 ----------
+// 정답을 문제 파일과 따로 적어 두고 채점이 'correct'인지 확인합니다.
+var HARD_RESPONSES = {
+  1: ['2√5', '2', '2√14'],
+  2: ['4', '11', 0],
+  3: ['27', [0, 2], '17'],
+  4: ['8−√17', 1, '7']
+};
+var TEST_RESPONSES = ['±11', '−4', '√17', '15', '−2', '5', [0, 2], [2, 3], '47', '>', '>', '1+√3'];
+function complete(q) { return Boolean(q.prompt && q.hint && q.solution && q.kind && q.answer !== undefined); }
+test('고난도 문제 개수와 정답', function () {
+  [1, 2, 3, 4].forEach(function (u) {
+    eq(HARD[u].length, 3);
+    HARD[u].forEach(function (q, i) {
+      if (grade(q, HARD_RESPONSES[u][i]) !== 'correct') throw new Error('고난도 ' + u + '-' + (i + 1));
+      eq(complete(q), true);
+    });
+  });
+});
+test('고난도 오답 예시는 오답', function () {
+  eq(grade(HARD[2][2], 1), 'wrong');       // 4a
+  eq(grade(HARD[4][0], '4−√17'), 'wrong'); // 소수 부분을 잘못 뺌
+});
+test('점검 12문제와 정답', function () {
+  eq(UNIT_TEST.length, 12);
+  UNIT_TEST.forEach(function (q, i) {
+    if (grade(q, TEST_RESPONSES[i]) !== 'correct') throw new Error('점검 ' + (i + 1));
+    eq(complete(q), true);
+  });
+});
+test('점검은 소단원×수준이 한 번씩', function () {
+  var seen = {};
+  UNIT_TEST.forEach(function (q) { seen[q.unit + q.level] = (seen[q.unit + q.level] || 0) + 1; });
+  [1, 2, 3, 4].forEach(function (u) { ['기본', '발전', '고난도'].forEach(function (l) { eq(seen[u + l], 1); }); });
+});
+test('개념 카드', function () {
+  [1, 2, 3, 4].forEach(function (u) { eq(Boolean(CARDS[u].title && CARDS[u].points.length >= 3), true); });
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   document.getElementById('summary').textContent = '통과 ' + __passed + ' / 실패 ' + __failed.length;
