@@ -330,10 +330,53 @@ function loadProgress(storage) {
     if (!raw) return emptyProgress();
     var p = JSON.parse(raw);
     if (!p || typeof p.units !== 'object' || p.units === null || Array.isArray(p.units)) return emptyProgress();
-    return { units: p.units, test: Array.isArray(p.test) ? p.test : null };
+    var out = { units: p.units, test: validTest(p.test) ? p.test : null };
+    if (p.hardLast && typeof p.hardLast === 'object' && !Array.isArray(p.hardLast)) out.hardLast = p.hardLast;
+    return out;
   } catch (e) {
     return emptyProgress();
   }
+}
+
+// 점검 기록: 예전 형식(맞음/틀림 배열) 또는 { picks, results }
+function validTest(t) {
+  if (Array.isArray(t)) return true;
+  return Boolean(t && Array.isArray(t.picks) && Array.isArray(t.results));
+}
+function testRecord(progress) {
+  var t = progress.test;
+  if (!t) return null;
+  if (Array.isArray(t)) return { picks: null, results: t };
+  return { picks: t.picks, results: t.results };
+}
+
+/* ========== 5-1. 무작위 뽑기 ========== */
+// count개 중 서로 다른 3개(오름차순). 가능하면 바로 전 조합(last)은 피합니다.
+function pickHard(count, last, rng) {
+  var n = Math.min(3, count), lastKey = last ? last.slice().sort(function (a, b) { return a - b; }).join() : '';
+  var pick = [];
+  for (var tries = 0; tries < 30; tries++) {
+    var pool = [];
+    for (var i = 0; i < count; i++) pool.push(i);
+    pick = [];
+    for (var k = 0; k < n; k++) pick.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+    pick.sort(function (a, b) { return a - b; });
+    if (count <= n || pick.join() !== lastKey) break;
+  }
+  return pick;
+}
+
+// 소단원 1~4 × 수준(기본·발전·고난도) 12칸에서 한 문제씩 고른 번호
+function pickTest(list, rng) {
+  var picks = [];
+  [1, 2, 3, 4].forEach(function (u) {
+    ['기본', '발전', '고난도'].forEach(function (l) {
+      var pool = [];
+      list.forEach(function (q, k) { if (q.unit === u && q.level === l) pool.push(k); });
+      picks.push(pool[Math.floor(rng() * pool.length)]);
+    });
+  });
+  return picks;
 }
 
 function saveProgress(storage, progress) {
@@ -514,7 +557,7 @@ function showHome() {
   var t = button(open ? '중단원 점검 (12문제)' : '🔒 중단원 점검 — 네 소단원의 ②를 통과하면 열려요', 'wide' + (open ? ' primary' : ''), showTest);
   t.disabled = !open;
   root.appendChild(t);
-  if (progress.test) root.appendChild(button('지난 점검 결과 보기', 'wide', function () { showResult(progress.test, null); }));
+  if (progress.test) root.appendChild(button('지난 점검 결과 보기', 'wide', function () { var r = testRecord(progress); showResult(r.results, null, r.picks); }));
   root.appendChild(button('마무리: 질문의 답 · 읽기 자료 · 고등학교 · 실생활', 'wide', showExtras));
   root.appendChild(button('처음부터 다시 하기 (이 기기의 기록 지우기)', 'link danger', function () {
     if (window.confirm('이 기기에 저장된 진행 기록을 모두 지울까요?')) {
@@ -604,7 +647,11 @@ function showPractice(unit, stage) {
 /* ========== 9. ③ 고난도 ========== */
 // 문제당 2번까지 시도, 두 번 틀리면 풀이를 보여 줍니다. 3문제를 마치면 완료.
 function showHard(unit) {
-  var list = HARD[unit], correctCount = 0;
+  var last = progress.hardLast && progress.hardLast[unit];
+  var picks = pickHard(HARD[unit].length, last, Math.random);
+  var list = picks.map(function (k) { return HARD[unit][k]; }), correctCount = 0;
+  progress.hardLast = progress.hardLast || {};
+  progress.hardLast[unit] = picks; saveProgress(storage, progress);
   function render(i, tries) {
     var root = screen(), q = list[i];
     root.appendChild(topBar(UNIT_NAMES[unit] + ' · ' + STAGE_NAMES[3], el('span', 'dots', (i + 1) + ' / ' + list.length)));
@@ -651,11 +698,12 @@ var LEVEL_STAGE = { '기본': 1, '발전': 2, '고난도': 3 };
 // 12문제를 중간 채점 없이 풀고, 끝나면 개념 지도를 보여 줍니다.
 function showTest() {
   var answers = [], again = Boolean(progress.test);
+  var picks = pickTest(UNIT_TEST, Math.random), list = picks.map(function (k) { return UNIT_TEST[k]; });
   function render(i) {
-    var root = screen(), q = UNIT_TEST[i];
-    root.appendChild(topBar('중단원 점검', el('span', 'dots', (i + 1) + ' / ' + UNIT_TEST.length)));
+    var root = screen(), q = list[i];
+    root.appendChild(topBar('중단원 점검', el('span', 'dots', (i + 1) + ' / ' + list.length)));
     if (i === 0) root.appendChild(el('div', 'note', '한 문제에 한 번씩 답해요. 채점은 12문제를 모두 푼 뒤에 해요.' +
-      (again ? '<br>※ 두 번째부터는 같은 문제가 나오니 <b>복습용</b>으로 생각하세요.' : '')));
+      (again ? '<br>※ 다시 볼 때마다 다른 문제가 나와요.' : '')));
     root.appendChild(el('div', 'small', UNIT_NAMES[q.unit] + ' · ' + q.level));
     root.appendChild(el('div', 'prompt', mathBlock(q.prompt)));
     var feedback = el('div', 'feedback'), done = false;
@@ -665,11 +713,11 @@ function showTest() {
       if (r === 'retype') { feedback.className = 'feedback retype'; feedback.innerHTML = retypeMessage(q, resp); return; }
       done = true;
       answers[i] = resp;
-      if (i + 1 < UNIT_TEST.length) render(i + 1);
+      if (i + 1 < list.length) render(i + 1);
       else {
-        var results = UNIT_TEST.map(function (t, k) { return grade(t, answers[k]) === 'correct'; });
-        progress.test = results; saveProgress(storage, progress);
-        showResult(results, answers);
+        var results = list.map(function (t, k) { return grade(t, answers[k]) === 'correct'; });
+        progress.test = { picks: picks, results: results }; saveProgress(storage, progress);
+        showResult(results, answers, picks);
       }
     });
     root.appendChild(area);
@@ -686,8 +734,13 @@ function responseText(q, resp) {
   return escapeHtml(resp);
 }
 
-// results: 문제마다 맞음(true)/틀림(false). answers: 학생 답(없으면 문제별 풀이 생략)
-function showResult(results, answers) {
+// results: 칸(소단원×수준 순서 12개)마다 맞음/틀림. answers: 학생 답(없으면 내 답 생략).
+// picks: 푼 문제 번호(UNIT_TEST 안). 예전 기록이라 없으면 문제별 풀이를 생략합니다.
+function showResult(results, answers, picks) {
+  var levelsOrder = ['기본', '발전', '고난도'];
+  var slots = [];
+  [1, 2, 3, 4].forEach(function (u) { levelsOrder.forEach(function (l) { slots.push({ unit: u, level: l }); }); });
+  var list = picks ? picks.map(function (k) { return UNIT_TEST[k]; }) : null;
   var root = screen(), score = results.filter(Boolean).length;
   root.appendChild(topBar('나의 개념 지도'));
   root.appendChild(el('div', 'bigq', '12문제 중 <b>' + score + '문제</b>를 맞혔어요.'));
@@ -696,13 +749,13 @@ function showResult(results, answers) {
   [1, 2, 3, 4].forEach(function (u) {
     html += '<tr><th>' + UNIT_NAMES[u] + '</th>';
     levels.forEach(function (l) {
-      var k = UNIT_TEST.findIndex(function (t) { return t.unit === u && t.level === l; });
+      var k = (u - 1) * 3 + levels.indexOf(l);
       html += results[k] ? '<td class="ok">○</td>' : '<td class="ng">×</td>';
     });
     html += '</tr>';
   });
   root.appendChild(el('div', '', html + '</table>'));
-  var wrong = UNIT_TEST.filter(function (t, k) { return !results[k]; });
+  var wrong = slots.filter(function (t, k) { return !results[k]; });
   if (!wrong.length) root.appendChild(el('div', 'note', '🎉 모든 칸이 ○예요! 「마무리」에서 생각해 볼 질문에 답해 보세요.'));
   else {
     root.appendChild(el('h2', '', '이렇게 다시 공부해 보세요'));
@@ -713,14 +766,15 @@ function showResult(results, answers) {
       }));
     });
   }
-  if (answers) {
+  if (list && list.every(Boolean)) {
     root.appendChild(el('h2', '', '문제별 풀이'));
-    UNIT_TEST.forEach(function (q, k) {
+    list.forEach(function (q, k) {
       root.appendChild(el('div', 'review', '<b>' + (k + 1) + '. ' + (results[k] ? '<span class="ok">○</span>' : '<span class="ng">×</span>') + '</b> ' +
-        mathBlock(q.prompt) + '<br>내 답: ' + responseText(q, answers[k]) + ' · 정답: <b>' + answerText(q) + '</b>' +
+        mathBlock(q.prompt) + '<br>' + (answers ? '내 답: ' + responseText(q, answers[k]) + ' · ' : '') + '정답: <b>' + answerText(q) + '</b>' +
         '<div class="small">' + mathBlock(q.solution) + '</div>'));
     });
   }
+  else if (!picks) root.appendChild(el('div', 'small', '예전 기록이라 문제별 풀이는 없어요. 점검을 다시 보면 풀이도 볼 수 있어요.'));
   root.appendChild(button('마무리 자료 보기', 'wide primary', showExtras));
   root.appendChild(button('처음으로', 'wide', showHome));
 }

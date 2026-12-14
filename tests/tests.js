@@ -338,6 +338,42 @@ testAsync('저장 중에 다시 눌러도 한 번만', function () {
   return first.then(function () { var third = saver({}, 'n'); eq(count, 2); done({ sha: 'm' }); return third; });
 });
 
+// ---------- 무작위 뽑기·기록 ----------
+function seededRng(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+test('고난도: 9개 중 서로 다른 3개, 바로 전 조합은 피함', function () {
+  var rng = seededRng(7);
+  for (var i = 0; i < 200; i++) {
+    var p = pickHard(9, [0, 1, 2], rng);
+    eq(p.length, 3); eq(p[0] < p[1] && p[1] < p[2], true); eq(p[2] < 9, true);
+    if (p.join() === '0,1,2') throw new Error('같은 조합');
+  }
+  eq(pickHard(3, [0, 1, 2], rng), [0, 1, 2]);
+  eq(pickHard(9, null, rng).length, 3);
+});
+test('점검: 12칸에서 한 문제씩', function () {
+  var list = [];
+  [1, 2, 3, 4].forEach(function (u) { ['기본', '발전', '고난도'].forEach(function (l) { for (var k = 0; k < 3; k++) list.push({ unit: u, level: l }); }); });
+  var rng = seededRng(3), seenOther = false;
+  for (var i = 0; i < 50; i++) {
+    var picks = pickTest(list, rng), slots = {};
+    eq(picks.length, 12);
+    picks.forEach(function (k, n) { slots[list[k].unit + list[k].level] = 1; eq(list[k].unit, Math.floor(n / 3) + 1); });
+    eq(Object.keys(slots).length, 12);
+    if (picks.some(function (k) { return k % 3 !== 0; })) seenOther = true;
+  }
+  eq(seenOther, true);
+});
+test('점검 기록: 새 형식과 예전 형식', function () {
+  var r = []; for (var i = 0; i < 12; i++) r.push(i % 2 === 0);
+  eq(testRecord({ test: null }), null);
+  eq(testRecord({ test: r }), { picks: null, results: r });
+  eq(testRecord({ test: { picks: [0], results: [true] } }), { picks: [0], results: [true] });
+  function st(v) { return { getItem: function () { return JSON.stringify(v); } }; }
+  eq(loadProgress(st({ units: {}, test: { picks: [1], results: [false] }, hardLast: { 1: [0, 4, 8] } })).hardLast, { 1: [0, 4, 8] });
+  eq(loadProgress(st({ units: {}, test: r })).test, r);
+  eq(loadProgress(st({ units: {}, test: { picks: 'x' } })).test, null);
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   Promise.all(__pending).then(function () {
