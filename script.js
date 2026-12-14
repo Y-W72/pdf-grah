@@ -55,8 +55,94 @@ function renderMathInner(s) {
   return out;
 }
 
-// 표기: √5, √(2/5), {3/5} → HTML
+/* --- KaTeX: 문제 표기 → LaTeX --- */
+var LATEX_MAP = { '±': '\\pm ', '−': '-', '×': '\\times ', '÷': '\\div ', '²': '^{2}', '³': '^{3}', 'π': '\\pi ',
+  '○': '\\;\\bigcirc\\;', '…': '\\ldots ', '≈': '\\approx ', '%': '\\%', '#': '\\#', '&': '\\&', '$': '\\$', '_': '\\_',
+  '^': '', '\\': '', '~': '' };
+
+// √(…) → \sqrt{…}, {a/b} → \dfrac{a}{b}, (…) → \left(…\right), 숫자+̇ → \dot{숫자}
+function toLatex(s) {
+  var out = '', i = 0, e, m;
+  while (i < s.length) {
+    var c = s[i];
+    if (c === '√') {
+      if (s[i + 1] === '(') {
+        e = findClose(s, i + 1, '(', ')');
+        if (e < 0) { out += '\\sqrt{' + toLatex(s.slice(i + 2)) + '}'; break; }
+        out += '\\sqrt{' + toLatex(s.slice(i + 2, e)) + '}'; i = e + 1; continue;
+      }
+      m = /^[0-9A-Za-z.]+/.exec(s.slice(i + 1));
+      if (m) { out += '\\sqrt{' + toLatex(m[0]) + '}'; i += 1 + m[0].length; continue; }
+      out += '\\sqrt{\\,}'; i++; continue;
+    }
+    if (c === '{') {
+      e = findClose(s, i, '{', '}');
+      if (e < 0) { out += '\\{'; i++; continue; }
+      var body = s.slice(i + 1, e), depth = 0, cut = -1;
+      for (var k = 0; k < body.length; k++) {
+        if (body[k] === '{' || body[k] === '(') depth++;
+        else if (body[k] === '}' || body[k] === ')') depth--;
+        else if (body[k] === '/' && depth === 0) { cut = k; break; }
+      }
+      out += cut >= 0 ? '\\dfrac{' + toLatex(body.slice(0, cut)) + '}{' + toLatex(body.slice(cut + 1)) + '}' : '\\{' + toLatex(body) + '\\}';
+      i = e + 1; continue;
+    }
+    if (c === '}') { out += '\\}'; i++; continue; }
+    if (c === '(') {
+      e = findClose(s, i, '(', ')');
+      if (e > 0) { out += '\\left(' + toLatex(s.slice(i + 1, e)) + '\\right)'; i = e + 1; continue; }
+      out += '('; i++; continue;
+    }
+    if (s[i + 1] === '̇') { out += '\\dot{' + c + '}'; i += 2; continue; }
+    if (/[A-Za-z]/.test(c)) {
+      var w = /^[A-Za-z]+/.exec(s.slice(i))[0];
+      out += (w.length > 1 || /[A-Z]/.test(w)) ? '\\mathrm{' + w + '}' : w;   // 단위·점 이름은 바로 선 글씨
+      i += w.length; continue;
+    }
+    out += LATEX_MAP[c] !== undefined ? LATEX_MAP[c] : c; i++;
+  }
+  return out;
+}
+
+var MATH_RUN = /[0-9A-Za-zπ√{}()±−+×÷²³=<>\/.,○…≈̇ ]+/g;
+function isMathPart(p) { return /[0-9√{}π±−+×÷²³=<>○…̇]/.test(p) || /^[a-z]$/.test(p); }
+function katexPart(p) {
+  try { return window.katex.renderToString(toLatex(p), { throwOnError: false, strict: 'ignore' }); }
+  catch (e) { return renderMathPlain(p); }
+}
+
+// 수식 후보 한 조각: 짝 없는 '('에서 나누고, 앞뒤 공백·쉼표·마침표는 글자로 둡니다.
+function renderRunPart(part) {
+  var open = [];
+  for (var i = 0; i < part.length; i++) {
+    if (part[i] === '(') open.push(i);
+    else if (part[i] === ')' && open.length) open.pop();
+  }
+  if (open.length) {
+    var j = open[0];
+    return renderRunPart(part.slice(0, j)) + '(' + renderRunPart(part.slice(j + 1));
+  }
+  var lead = /^[ ,.]*/.exec(part)[0], tail = /[ ,.]*$/.exec(part.slice(lead.length))[0];
+  var core = part.slice(lead.length, part.length - tail.length);
+  if (!core || !isMathPart(core)) return escapeHtml(part);
+  return escapeHtml(lead) + katexPart(core) + escapeHtml(tail);
+}
+
+// 한글 문장 속 수식 부분만 KaTeX로 그립니다. KaTeX가 없으면 직접 그립니다.
 function renderMath(text) {
+  if (typeof window === 'undefined' || !window.katex) return renderMathPlain(text);
+  var s = String(text), out = '', last = 0, m;
+  MATH_RUN.lastIndex = 0;
+  while ((m = MATH_RUN.exec(s)) !== null) {
+    out += escapeHtml(s.slice(last, m.index));
+    out += m[0].split(', ').map(renderRunPart).join(', ');
+    last = m.index + m[0].length;
+  }
+  return out + escapeHtml(s.slice(last));
+}
+
+// 표기: √5, √(2/5), {3/5} → HTML (KaTeX 없을 때)
+function renderMathPlain(text) {
   return renderMathInner(escapeHtml(text));
 }
 
@@ -342,7 +428,7 @@ function renderAnswerArea(q, onSubmit) {
 
   if (q.kind === 'input') {
     var text = '', disp = el('div', 'display');
-    var show = function () { disp.innerHTML = text ? renderMath(text) : '<span class="placeholder">답을 입력하세요</span>'; };
+    var show = function () { disp.innerHTML = text ? (window.katex ? katexPart(text) : renderMathPlain(text)) : '<span class="placeholder">답을 입력하세요</span>'; };
     var add = function (t) {
       if (locked) return;
       if (t === '⌫') text = text.slice(0, -1);

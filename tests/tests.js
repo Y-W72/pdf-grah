@@ -30,10 +30,41 @@ test('부등호', function () {
   eq(grade({ kind: 'compare', answer: '<' }, '>'), 'wrong');
   eq(grade({ kind: 'compare', answer: '<' }, ''), 'retype');
 });
-test('수식 표시', function () {
-  eq(renderMath('√(5)').indexOf('class="root"') >= 0, true);
-  eq(renderMath('{3/5}').indexOf('class="frac"') >= 0, true);
-  eq(renderMath('a<b').indexOf('<b') >= 0, false);
+test('수식 표시: KaTeX 없을 때 대신 그리기', function () {
+  eq(renderMathPlain('√(5)').indexOf('class="root"') >= 0, true);
+  eq(renderMathPlain('{3/5}').indexOf('class="frac"') >= 0, true);
+  eq(renderMathPlain('a<b').indexOf('<b') >= 0, false);
+  var k = window.katex; window.katex = undefined;
+  try { eq(renderMath('√5').indexOf('class="root"') >= 0, true); } finally { window.katex = k; }
+});
+test('LaTeX 변환', function () {
+  eq(toLatex('√(2/5)'), '\\sqrt{2/5}');
+  eq(toLatex('√20'), '\\sqrt{20}');
+  eq(toLatex('{3/5}'), '\\dfrac{3}{5}');
+  eq(toLatex('±√(−3)'), '\\pm \\sqrt{-3}');
+  eq(toLatex('(−5)²'), '\\left(-5\\right)^{2}');
+  eq(toLatex('0.2\u03077\u0307'), '0.\\dot{2}\\dot{7}');
+  eq(toLatex('3 × 4 ÷ 2'), '3 \\times  4 \\div  2');
+  eq(toLatex('cm²'), '\\mathrm{cm}^{2}');
+  eq(toLatex('AC'), '\\mathrm{AC}');
+  eq(toLatex('2a'), '2a');
+});
+test('LaTeX 변환: 덜 쓴 식도 오류 없이', function () {
+  ['√', '√(', '√(2', '{3/', '(', '±', '2/'].forEach(function (s) { renderMath(s); });
+});
+test('수식 표시: 한글 문장 속 수식만 KaTeX', function () {
+  var h = renderMath('{9/4}의 제곱근을 구하시오.');
+  eq(h.indexOf('class="katex"') >= 0, true);
+  eq(h.indexOf('의 제곱근을 구하시오.') >= 0, true);
+  eq(renderMath('제곱근의 뜻').indexOf('katex'), -1);
+  eq(renderMath('<script>x</script>').indexOf('<script'), -1);
+  eq(renderMath('a < 0일 때').indexOf('class="katex"') >= 0, true);
+});
+test('수식 표시: 소수 뒤 점과 괄호', function () {
+  eq(toLatex('1.414…'), '1.414\\ldots ');
+  var h = renderMath('3.808… (0이 하나씩 늘어남)');
+  eq(h.indexOf(' (') >= 0, true);          // 짝 없는 괄호는 글자로, 앞 띄어쓰기 유지
+  eq(h.indexOf('이 하나씩 늘어남)') >= 0, true);
 });
 
 // ---------- Task 2: 풀이 규칙·출제·저장 ----------

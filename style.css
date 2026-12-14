@@ -65,7 +65,11 @@ table.sqtable th { background: #e8f5e9; }
 .ng { color: #c0392b; font-weight: bold; }
 .review { background: #fff; border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 14px; }
 
-/* 수식: 근호와 분수 */
+/* 수식: KaTeX */
+.katex { font-size: 1.1em; }
+.display .katex { font-size: 1.15em; }
+
+/* 수식: KaTeX를 못 불러올 때 쓰는 근호와 분수 */
 .root { display: inline-flex; align-items: stretch; white-space: nowrap; }
 .rsign { padding-right: 1px; }
 .rad { border-top: 1.5px solid currentColor; padding: 0 2px; margin-top: 0.15em; }

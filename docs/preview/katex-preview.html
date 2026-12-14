@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>수식 표시 비교 (미리보기)</title>
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<style>
+  body { padding: 16px; }
+  table { border-collapse: collapse; width: 100%; max-width: 900px; background: #fff; }
+  td, th { border: 1px solid #d5dbe3; padding: 12px; font-size: 18px; vertical-align: middle; }
+  th { background: #f2f4f7; font-size: 14px; }
+  .katex { font-size: 1.05em; }
+</style>
+</head>
+<body>
+<h1>수식 표시 비교 — 왼쪽: 지금 / 오른쪽: KaTeX</h1>
+<p class="small">미리보기 전용입니다. 오른쪽이 비어 있으면 인터넷 연결 문제입니다.</p>
+<table id="t"><tr><th>지금 (직접 그림)</th><th>KaTeX</th></tr></table>
+<script src="../../script.js"></script>
+<script>
+// 지금 쓰는 표기(√(…), {a/b}, ², ±, −)를 LaTeX로 바꾸는 시험용 변환기
+function toLatex(s) {
+  var out = '', i = 0;
+  while (i < s.length) {
+    var c = s[i];
+    if (c === '√') {
+      if (s[i + 1] === '(') { var e = findClose(s, i + 1, '(', ')'); out += '\\sqrt{' + toLatex(s.slice(i + 2, e)) + '}'; i = e + 1; continue; }
+      var m = /^[0-9A-Za-z.]+/.exec(s.slice(i + 1)); out += '\\sqrt{' + m[0] + '}'; i += 1 + m[0].length; continue;
+    }
+    if (c === '{') {
+      var close = findClose(s, i, '{', '}'), body = s.slice(i + 1, close), d = 0, cut = -1;
+      for (var k = 0; k < body.length; k++) { if ('({'.indexOf(body[k]) >= 0) d++; else if (')}'.indexOf(body[k]) >= 0) d--; else if (body[k] === '/' && !d) { cut = k; break; } }
+      out += '\\dfrac{' + toLatex(body.slice(0, cut)) + '}{' + toLatex(body.slice(cut + 1)) + '}'; i = close + 1; continue;
+    }
+    if (s[i + 1] === '̇') { out += '\\dot{' + c + '}'; i += 2; continue; }
+    var map = { '±': '\\pm ', '−': '-', '×': '\\times ', '÷': '\\div ', '²': '^{2}', 'π': '\\pi ', '○': '\\;\\bigcirc\\;', '…': '\\cdots' };
+    out += map[c] !== undefined ? map[c] : c; i++;
+  }
+  return out;
+}
+// 한글 문장 속에서 수식 부분만 KaTeX로
+function katexLine(text) {
+  return text.replace(/[0-9a-zA-Zπ√{(±−][0-9a-zA-Zπ√{}()±−+×÷²○=<>\/.̇ ]*[0-9a-zA-Zπ{}()²̇]|[0-9a-zπ]/g, function (m) {
+    if (!/[√{²±π̇]/.test(m)) return m;
+    return katex.renderToString(toLatex(m), { throwOnError: false });
+  });
+}
+var samples = [
+  '49의 제곱근은 ±7',
+  '{9/4}의 제곱근을 구하시오.  답: ±{3/2}',
+  '(√({2/5}))² = {2/5}',
+  '−√((−7)²) = −7',
+  '√(19 − x)가 자연수가 되도록 하는 자연수 x',
+  '√20 = 2√5',
+  '√({1/6}) ○ √({1/2})',
+  '3 + √5 ○ 5',
+  '0.2̇7̇ 는 순환소수',
+  'a < 0일 때, √(a²) + √((−3a)²)을 간단히 하면?',
+  '√((−4)²) ÷ √({16/49})',
+  '조리개 지름은 {1/√2}배'
+];
+var t = document.getElementById('t');
+samples.forEach(function (s) {
+  var tr = document.createElement('tr');
+  var a = document.createElement('td'); a.innerHTML = renderMath(s);
+  var b = document.createElement('td');
+  try { b.innerHTML = katexLine(s); } catch (e) { b.textContent = '(KaTeX를 불러오지 못함)'; }
+  tr.appendChild(a); tr.appendChild(b); t.appendChild(tr);
+});
+</script>
+</body>
+</html>
