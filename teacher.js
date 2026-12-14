@@ -4,6 +4,7 @@
 
 var LEVELS = ['기본', '발전', '고난도'];
 var HARD_COUNT = 9;   // 소단원마다 고난도 문제 수 (학생에게는 3문제씩 무작위)
+var TEST_COUNT = 36;  // 점검: 소단원×수준 12칸 × 3문제 (학생에게는 칸마다 1문제씩)
 var KIND_NAMES = { input: '직접 입력', choice: '하나 고르기', multi: '모두 고르기', compare: '부등호' };
 
 function isText(v) { return typeof v === 'string' && v.trim() !== ''; }
@@ -48,10 +49,10 @@ function validateContent(c) {
       add('개념 카드 ' + u, ['제목과 요점을 빈칸 없이 써 주세요.']);
   });
   var test = c.unitTest || [];
-  if (test.length !== 12) add('중단원 점검', ['문제가 12개여야 해요.']);
+  if (test.length !== TEST_COUNT) add('중단원 점검', ['문제가 ' + TEST_COUNT + '개여야 해요.']);
   test.forEach(function (q, i) {
     var where = '점검 ' + (i + 1);
-    if (!q || q.unit !== Math.floor(i / 3) + 1 || q.level !== LEVELS[i % 3]) add(where, ['소단원·수준 순서가 바뀌었어요.']);
+    if (!q || q.unit !== Math.floor(i / 9) + 1 || q.level !== LEVELS[Math.floor(i / 3) % 3]) add(where, ['소단원·수준 순서가 바뀌었어요.']);
     add(where, questionErrors(q));
   });
   if (!isText(c.keyAnswer)) add('핵심 질문의 답', ['내용이 비어 있어요.']);
@@ -267,10 +268,15 @@ function startTeacher(root) {
     if (T.tab === 'hard') {
       [1, 2, 3, 4].forEach(function (u) {
         root.appendChild(el('h2', 'group', u + '. ' + UNIT_NAMES[u]));
+        root.appendChild(el('div', 'small', '9문제 중 3문제가 무작위로 나가요.'));
         T.content.hard[u].forEach(function (q, i) { item(['hard', u, i]); });
       });
     } else if (T.tab === 'test') {
-      T.content.unitTest.forEach(function (q, i) { item(['unitTest', i]); });
+      root.appendChild(el('div', 'small', '칸(소단원 · 수준)마다 3문제가 있고, 학생에게는 칸마다 1문제씩 무작위로 나가요.'));
+      T.content.unitTest.forEach(function (q, i) {
+        if (i % 3 === 0) root.appendChild(el('h2', 'group', escapeHtml(q.unit + '. ' + UNIT_NAMES[q.unit] + ' · ' + q.level)));
+        item(['unitTest', i]);
+      });
     } else if (T.tab === 'cards') {
       [1, 2, 3, 4].forEach(function (u) { item(['cards', u]); });
     } else if (T.tab === 'reading') {
@@ -302,7 +308,7 @@ function startTeacher(root) {
   function item(path) {
     var box = el('div', 'review');
     var name = itemName(path);
-    if (path[0] === 'unitTest') { var t = getAt(T.content, path); name += ' · ' + UNIT_NAMES[t.unit] + ' · ' + t.level; }
+
     box.appendChild(el('div', 'item-name', escapeHtml(name)));
     if (T.edit && samePath(T.edit.path, path)) editor(box);
     else {

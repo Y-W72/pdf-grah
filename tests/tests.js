@@ -234,8 +234,14 @@ test('고난도: 소단원마다 9문제, 정답은 정답 처리', function () 
     });
   });
 });
-test('점검: 12문제, 정답은 정답 처리', function () {
-  eq(UNIT_TEST.length, 12);
+test('점검: 36문제, 칸 순서, 같은 칸은 서로 다른 문제', function () {
+  eq(UNIT_TEST.length, 36);
+  UNIT_TEST.forEach(function (q, i) {
+    eq([q.unit, q.level], [Math.floor(i / 9) + 1, ['기본', '발전', '고난도'][Math.floor(i / 3) % 3]]);
+    if (i % 3 === 0) eq(new Set([0, 1, 2].map(function (k) { return UNIT_TEST[i + k].prompt + JSON.stringify(UNIT_TEST[i + k].choices || ''); })).size, 3);
+  });
+});
+test('점검: 정답은 정답 처리', function () {
   UNIT_TEST.forEach(function (q, i) {
     if (grade(q, q.answer) !== 'correct') throw new Error('점검 ' + (i + 1));
     eq(complete(q), true);
@@ -245,10 +251,10 @@ test('고칠 수 있는 내용은 content.js에서 온다', function () {
   eq(HARD, CONTENT.hard); eq(UNIT_TEST, CONTENT.unitTest); eq(CARDS, CONTENT.cards);
   eq(KEY_ANSWER, CONTENT.keyAnswer); eq(EXTRAS, CONTENT.extras);
 });
-test('점검은 소단원×수준이 한 번씩', function () {
+test('점검은 소단원×수준 칸마다 3문제', function () {
   var seen = {};
   UNIT_TEST.forEach(function (q) { seen[q.unit + q.level] = (seen[q.unit + q.level] || 0) + 1; });
-  [1, 2, 3, 4].forEach(function (u) { ['기본', '발전', '고난도'].forEach(function (l) { eq(seen[u + l], 1); }); });
+  [1, 2, 3, 4].forEach(function (u) { ['기본', '발전', '고난도'].forEach(function (l) { eq(seen[u + l], 3); }); });
 });
 test('개념 카드', function () {
   [1, 2, 3, 4].forEach(function (u) { eq(Boolean(CARDS[u].title && CARDS[u].points.length >= 1), true); });
@@ -264,7 +270,7 @@ test('모두 고르기 중복·범위 밖', function () {
   var c = copy(); c.hard[3][1].answer = [0, 0]; eq(validateContent(c).length, 1);
   c.hard[3][1].answer = [9]; eq(validateContent(c).length, 1);
 });
-test('부등호 문제에 ○ 없음', function () { var c = copy(); c.unitTest[9].prompt = '4와 √15를 비교하시오.'; eq(validateContent(c).length, 1); });
+test('부등호 문제에 ○ 없음', function () { var c = copy(); c.unitTest[UNIT_TEST.findIndex(function (q) { return q.kind === 'compare'; })].prompt = '4와 √15를 비교하시오.'; eq(validateContent(c).length, 1); });
 test('고난도 개수는 9', function () { var c = copy(); c.hard[1].push(c.hard[1][0]); eq(validateContent(c).length, 1); });
 test('빈칸과 개수', function () {
   var c = copy(); c.cards[1].points = []; eq(validateContent(c).length, 1);
