@@ -200,3 +200,283 @@ var GENERATORS = {
   1: { 1: [genU1RootInt, genU1NoRoot, genU1RadicalSign], 2: [genU1RootFrac, genU1Which, genU1RootOfRoot] },
   2: { 1: [genU2SqPos, genU2SqNeg, genU2RootSq, genU2RootNegSq], 2: [genU2AddSub, genU2MulDiv, genU2CmpRoots, genU2CmpMixed] }
 };
+
+/* ---------- 소단원 3: 무리수와 실수 ---------- */
+var DOT = '̇';   // 순환마디 점
+function isRatio(p, q) { var g = gcd(p, q); return isSquare(p / g) && isSquare(q / g); }
+// ±√(p/q)+add 꼴의 수 하나. rational: 유리수가 되게 할지
+function rootItem(rng, rational) {
+  var form = pick(rng, ['int', 'int', 'frac', 'dec']), p, q, inner, a, b;
+  if (form === 'int') {
+    if (rational) { a = randInt(rng, 2, 12); p = a * a; } else p = nonSquare(rng, 2, 50);
+    q = 1; inner = String(p);
+  } else if (form === 'frac') {
+    do { a = randInt(rng, 1, 9); b = randInt(rng, 2, 9); } while (a === b || gcd(a, b) !== 1 || (!rational && isSquare(a) && isSquare(b)));
+    if (rational) { p = a * a; q = b * b; } else { p = a; q = b; }
+    inner = '{' + p + '/' + q + '}';
+  } else {
+    if (rational) { a = pick(rng, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]); p = a * a; q = 100; inner = fmt(p / 100); }
+    else { p = randInt(rng, 1, 9); q = 10; inner = fmt(p / 10); }
+  }
+  var sign = rng() < 0.3 ? -1 : 1, add = rng() < 0.25 ? pick(rng, [-3, -2, -1, 1, 2, 3]) : 0;
+  var text = (sign < 0 ? '−' : '') + rootOf(inner) + (add > 0 ? ' + ' + add : add < 0 ? ' − ' + (-add) : '');
+  return { p: p, q: q, sign: sign, add: add, text: text };
+}
+function distinctTexts(list) {
+  var seen = {};
+  return list.every(function (x) { if (seen[x.text]) return false; seen[x.text] = 1; return true; });
+}
+function itemParams(it) { return { p: it.p, q: it.q, sign: it.sign, add: it.add }; }
+
+function genU3PickIrr(rng) {
+  var items, nIrr = randInt(rng, 1, 3);
+  do {
+    items = [];
+    for (var i = 0; i < 4; i++) { var irr = i < nIrr, it = rootItem(rng, !irr); it.irr = irr; items.push(it); }
+    items = shuffle(rng, items);
+  } while (!distinctTexts(items));
+  var answer = []; items.forEach(function (it, i) { if (it.irr) answer.push(i); });
+  return make('u3-pick-irr', { items: items.map(itemParams) }, {
+    prompt: '다음 중 무리수를 모두 고르시오.', kind: 'multi',
+    choices: items.map(function (it) { return it.text; }), answer: answer,
+    hint: '근호 안의 수가 유리수의 제곱이면 근호를 없앨 수 있어 유리수예요. 예: √({4/9}) = {2/3}',
+    solution: items.map(function (it) { return it.text + ' → ' + (it.irr ? '무리수' : '유리수'); }).join('\n')
+  });
+}
+
+var PI_TEXTS = ['π', 'π + 1', '2π', '{π/2}', 'π − 3'];
+function repText(rng) {
+  var ip = randInt(rng, 0, 3), len = rng() < 0.5 ? 1 : 2, d1 = randInt(rng, 1, 9), d2;
+  if (len === 1) return ip + '.' + d1 + DOT;
+  do { d2 = randInt(rng, 0, 9); } while (d2 === d1);
+  return ip + '.' + d1 + DOT + d2 + DOT;
+}
+function genU3PickRat(rng) {
+  var items, nRat = randInt(rng, 1, 3);
+  do {
+    items = [];
+    for (var i = 0; i < 4; i++) {
+      var it;
+      if (i < nRat) {
+        var cat = pick(rng, ['rep', 'frac', 'root']);
+        if (cat === 'rep') it = { cat: 'rep', text: repText(rng) };
+        else if (cat === 'frac') { var a, b; do { a = randInt(rng, 1, 9); b = randInt(rng, 2, 9); } while (gcd(a, b) !== 1); it = { cat: 'frac', text: (rng() < 0.3 ? '−' : '') + '{' + a + '/' + b + '}' }; }
+        else { it = rootItem(rng, true); it.cat = 'root'; }
+        it.rat = true;
+      } else {
+        if (rng() < 0.4) it = { cat: 'pi', text: pick(rng, PI_TEXTS) };
+        else { it = rootItem(rng, false); it.cat = 'root'; }
+        it.rat = false;
+      }
+      items.push(it);
+    }
+    items = shuffle(rng, items);
+  } while (!distinctTexts(items));
+  var answer = []; items.forEach(function (it, i) { if (it.rat) answer.push(i); });
+  return make('u3-pick-rat', { items: items.map(function (it) { return it.cat === 'root' ? { cat: 'root', p: it.p, q: it.q, sign: it.sign, add: it.add } : { cat: it.cat }; }) }, {
+    keyParams: { t: items.map(function (it) { return it.text; }) },
+    prompt: '다음 중 유리수를 모두 고르시오.', kind: 'multi',
+    choices: items.map(function (it) { return it.text; }), answer: answer,
+    hint: '순환소수와 분수는 유리수, π는 무리수예요. 근호는 없앨 수 있는지 확인하세요.',
+    solution: items.map(function (it) { return it.text + ' → ' + (it.rat ? '유리수' : '무리수'); }).join('\n')
+  });
+}
+
+function decItem(rng, cat) {
+  var ip = randInt(rng, 0, 3), d = randInt(rng, 1, 9), e;
+  if (cat === 'fin') return { cat: cat, text: ip + '.' + randInt(rng, 1, 9) + d };
+  if (cat === 'rep') {
+    do { e = randInt(rng, 0, 9); } while (e === d);
+    var r = '' + d + e;
+    return { cat: cat, text: ip + '.' + r + r + r + '… (' + r + '이(가) 계속 반복)' };
+  }
+  var kind = randInt(rng, 0, 2);
+  if (kind === 0) return { cat: cat, text: ip + '.' + d + '0' + d + '00' + d + '000' + d + '… (0이 하나씩 늘어남)' };
+  if (kind === 1) return { cat: cat, text: ip + '.' + '123456789101112… (자연수를 차례로 이어 씀)' };
+  return { cat: cat, text: ip + '.' + d + randInt(rng, 0, 9) + randInt(rng, 0, 9) + randInt(rng, 0, 9) + '… (순환하지 않는 무한소수)' };
+}
+function genU3PickDec(rng) {
+  var items, nIrr = randInt(rng, 1, 3);
+  do {
+    items = [];
+    for (var i = 0; i < 4; i++) items.push(decItem(rng, i < nIrr ? 'nonrep' : pick(rng, ['fin', 'rep'])));
+    items = shuffle(rng, items);
+  } while (!distinctTexts(items));
+  var answer = []; items.forEach(function (it, i) { if (it.cat === 'nonrep') answer.push(i); });
+  var name = { fin: '유한소수 → 유리수', rep: '순환소수 → 유리수', nonrep: '순환소수가 아닌 무한소수 → 무리수' };
+  return make('u3-pick-dec', { items: items.map(function (it) { return { cat: it.cat }; }) }, {
+    keyParams: { t: items.map(function (it) { return it.text; }) },
+    prompt: '다음 중 무리수를 모두 고르시오.', kind: 'multi',
+    choices: items.map(function (it) { return it.text; }), answer: answer,
+    hint: '유한소수와 순환소수는 유리수, 순환소수가 아닌 무한소수는 무리수예요.',
+    solution: items.map(function (it) { return it.text + ' : ' + name[it.cat]; }).join('\n')
+  });
+}
+
+var CLASSES = ['정수', '유리수', '무리수', '실수'];
+function genU3Classify(rng) {
+  var it = rootItem(rng, rng() < 0.6), rat = isRatio(it.p, it.q);
+  var v = it.sign * Math.sqrt(it.p / it.q) + it.add, integer = rat && Math.abs(v - Math.round(v)) < 1e-9;
+  var answer = []; if (integer) answer.push(0); answer.push(rat ? 1 : 2); answer.push(3);
+  return make('u3-classify', { item: itemParams(it) }, {
+    prompt: it.text + ' 이(가) 속하는 것을 모두 고르시오.', kind: 'multi', choices: CLASSES, answer: answer,
+    hint: '먼저 근호를 없앨 수 있는지 보세요. 유리수와 무리수는 모두 실수예요.',
+    solution: it.text + (rat ? ' = ' + fmt(v) + ' → ' + (integer ? '정수, 유리수, 실수' : '유리수, 실수') : ' → 무리수, 실수')
+  });
+}
+
+var STATEMENTS = [
+  { t: '순환소수가 아닌 무한소수는 무리수이다.', ok: true },
+  { t: '유리수와 무리수를 통틀어 실수라고 한다.', ok: true },
+  { t: '무리수는 (정수)/(0이 아닌 정수) 꼴로 나타낼 수 없다.', ok: true },
+  { t: '모든 유한소수는 유리수이다.', ok: true },
+  { t: '유리수와 무리수의 합은 무리수이다.', ok: true },
+  { t: '0은 유리수이다.', ok: true },
+  { t: '무한소수는 모두 무리수이다.', ok: false, why: '순환소수도 무한소수지만 유리수예요.' },
+  { t: '근호를 사용하여 나타낸 수는 모두 무리수이다.', ok: false, why: '√4 = 2처럼 유리수인 것도 있어요.' },
+  { t: '순환소수는 무리수이다.', ok: false, why: '순환소수는 분수로 나타낼 수 있어 유리수예요.' },
+  { t: '무리수는 수직선 위에 나타낼 수 없다.', ok: false, why: '√2처럼 무리수도 수직선 위의 점에 대응해요.' },
+  { t: '두 무리수의 합은 항상 무리수이다.', ok: false, why: '√2 + (−√2) = 0은 유리수예요.' },
+  { t: '정수가 아닌 유리수는 모두 무한소수이다.', ok: false, why: '0.5처럼 유한소수인 것도 있어요.' }
+];
+function genU3Statements(rng) {
+  var nTrue = randInt(rng, 1, 3);
+  var trues = shuffle(rng, STATEMENTS.filter(function (s) { return s.ok; })).slice(0, nTrue);
+  var falses = shuffle(rng, STATEMENTS.filter(function (s) { return !s.ok; })).slice(0, 4 - nTrue);
+  var list = shuffle(rng, trues.concat(falses));
+  var answer = []; list.forEach(function (s, i) { if (s.ok) answer.push(i); });
+  return make('u3-statements', { texts: list.map(function (s) { return s.t; }) }, {
+    prompt: '다음 중 옳은 것을 모두 고르시오.', kind: 'multi', choices: list.map(function (s) { return s.t; }), answer: answer,
+    hint: '"모두", "항상"이 들어간 문장은 반례가 하나라도 있는지 찾아보세요.',
+    solution: list.map(function (s) { return (s.ok ? '○ ' : '× ') + s.t + (s.ok ? '' : ' — ' + s.why); }).join('\n')
+  });
+}
+
+function sqrt3(x) { return (Math.round(Math.sqrt(x) * 1000) / 1000).toFixed(3); }
+function genU3Table(rng) {
+  var big = rng() < 0.5, row = big ? randInt(rng, 11, 98) : randInt(rng, 11, 98) / 10, c = randInt(rng, 0, 9);
+  var x = big ? parseFloat((row + c / 10).toFixed(1)) : parseFloat((row + c / 100).toFixed(2));
+  var xText = big ? x.toFixed(1) : x.toFixed(2);
+  var c0 = Math.min(Math.max(c - 2, 0), 5), cols = [c0, c0 + 1, c0 + 2, c0 + 3, c0 + 4];
+  var rows = big ? [row - 1, row, row + 1] : [row - 0.1, row, row + 0.1];
+  var html = '<table class="sqtable"><tr><th>수</th>' + cols.map(function (k) { return '<th>' + k + '</th>'; }).join('') + '</tr>';
+  rows.forEach(function (r) {
+    html += '<tr><th>' + (big ? r : r.toFixed(1)) + '</th>' + cols.map(function (k) {
+      return '<td>' + sqrt3(parseFloat((big ? r + k / 10 : r + k / 100).toFixed(2))) + '</td>';
+    }).join('') + '</tr>';
+  });
+  html += '</table>';
+  var rowText = big ? String(row) : row.toFixed(1);
+  return make('u3-table', { x: x }, {
+    prompt: '아래 제곱근표를 이용하여 √' + xText + ' 의 어림값을 구하시오.', figure: html,
+    kind: 'input', answer: sqrt3(x),
+    hint: '왼쪽 「수」 열에서 ' + rowText + ', 위쪽 줄에서 ' + c + '을(를) 찾아 만나는 칸을 읽어요.',
+    solution: rowText + '의 가로줄과 ' + c + '의 세로줄이 만나는 곳 → √' + xText + ' = ' + sqrt3(x)
+  });
+}
+
+/* ---------- 소단원 4: 실수의 대소 관계 ---------- */
+function genU4CmpIntRoot(rng) {
+  var r, b, rText, bText;
+  if (rng() < 0.6) {
+    r = randInt(rng, 2, 6);
+    do { b = randInt(rng, Math.max(2, r * r - 4), r * r + 4); } while (b === r * r);
+    rText = String(r); bText = String(b);
+  } else {
+    r = randInt(rng, 1, 9) / 10; b = randInt(rng, 1, 9) / 10; rText = fmt(r); bText = fmt(b);
+  }
+  var rootFirst = rng() < 0.5, A = rootFirst ? '√' + bText : rText, B = rootFirst ? rText : '√' + bText;
+  var bigger = Math.sqrt(b) > r ? 'root' : 'num';
+  var ans = (bigger === 'root') === rootFirst ? '>' : '<';
+  return make('u4-cmp-int-root', { r: r, b: b, rootFirst: rootFirst }, {
+    prompt: '두 수의 대소를 비교하시오.\n' + A + ' ○ ' + B, kind: 'compare', answer: ans,
+    hint: rText + ' = √' + fmt(r * r) + ' 으로 바꾸어 근호 안의 수를 비교해요.',
+    solution: rText + ' = √' + fmt(r * r) + ' 이므로 ' + A + ' ' + ans + ' ' + B
+  });
+}
+function genU4CmpNeg(rng) {
+  var a, b, n, ans, A, B, params, sol;
+  if (rng() < 0.5) {
+    a = randInt(rng, 2, 30); do { b = randInt(rng, 2, 30); } while (b === a);
+    A = '−√' + a; B = '−√' + b; ans = a < b ? '>' : '<';
+    params = { form: 'roots', a: a, b: b };
+    sol = '√' + Math.min(a, b) + ' < √' + Math.max(a, b) + ' 이므로 ' + A + ' ' + ans + ' ' + B;
+  } else {
+    n = randInt(rng, 2, 6); do { a = randInt(rng, Math.max(2, n * n - 4), n * n + 4); } while (a === n * n);
+    A = '−' + n; B = '−√' + a; ans = a < n * n ? '<' : '>';
+    params = { form: 'int', n: n, a: a };
+    sol = n + ' = √' + n * n + ' 이고 음수끼리는 절댓값이 큰 수가 작으므로 ' + A + ' ' + ans + ' ' + B;
+  }
+  return make('u4-cmp-neg', params, {
+    prompt: '두 수의 대소를 비교하시오.\n' + A + ' ○ ' + B, kind: 'compare', answer: ans,
+    hint: '음수끼리는 절댓값이 큰 수가 작아요.', solution: sol
+  });
+}
+
+function numberLineSvg(c, p, q) {
+  var u = 32, xmin = c - 4, W = 8 * u + 32, axisY = 128;
+  function X(x) { return 16 + (x - xmin) * u; }
+  function Y(y) { return axisY - y * u; }
+  var r = Math.sqrt(p * p + q * q), s = '<svg viewBox="0 0 ' + W + ' 156" width="' + W + '" xmlns="http://www.w3.org/2000/svg" class="figure">';
+  for (var x = xmin; x <= c + 4; x++) s += '<line x1="' + X(x) + '" y1="' + Y(3.6) + '" x2="' + X(x) + '" y2="' + axisY + '" stroke="#dde3ea"/>';
+  for (var y = 1; y <= 3; y++) s += '<line x1="' + X(xmin) + '" y1="' + Y(y) + '" x2="' + X(c + 4) + '" y2="' + Y(y) + '" stroke="#dde3ea"/>';
+  s += '<line x1="4" y1="' + axisY + '" x2="' + (W - 4) + '" y2="' + axisY + '" stroke="#333" stroke-width="1.5"/>';
+  for (x = xmin; x <= c + 4; x++) {
+    s += '<line x1="' + X(x) + '" y1="' + (axisY - 4) + '" x2="' + X(x) + '" y2="' + (axisY + 4) + '" stroke="#333"/>';
+    s += '<text x="' + X(x) + '" y="' + (axisY + 18) + '" font-size="11" text-anchor="middle">' + (x < 0 ? '−' + (-x) : x) + '</text>';
+  }
+  s += '<path d="M ' + X(c - r) + ' ' + axisY + ' A ' + r * u + ' ' + r * u + ' 0 0 1 ' + X(c + r) + ' ' + axisY + '" fill="none" stroke="#2f6fed" stroke-dasharray="4 3"/>';
+  s += '<polygon points="' + X(c) + ',' + axisY + ' ' + X(c + p) + ',' + axisY + ' ' + X(c + p) + ',' + Y(q) + '" fill="#cfd9ff" stroke="#3b4cc0"/>';
+  [['A', c, 0, -10, -6], ['B', c + p, 0, 4, -6], ['C', c + p, q, 4, -4], ['P', c + r, 0, 3, -8], ['Q', c - r, 0, -12, -8]].forEach(function (L) {
+    s += '<circle cx="' + X(L[1]) + '" cy="' + Y(L[2]) + '" r="2.5" fill="#222"/>';
+    s += '<text x="' + (X(L[1]) + L[3]) + '" y="' + (Y(L[2]) + L[4]) + '" font-size="13" font-weight="bold">' + L[0] + '</text>';
+  });
+  return s + '</svg>';
+}
+function genU4NumberLine(rng) {
+  var pq = pick(rng, [[1, 1], [1, 2], [2, 1], [1, 3], [2, 3]]), p = pq[0], q = pq[1];
+  var c = randInt(rng, -4, 4), point = rng() < 0.5 ? 'P' : 'Q', r2 = p * p + q * q;
+  var ans = point === 'P' ? (c === 0 ? '√' + r2 : fmt(c) + '+√' + r2) : (c === 0 ? '−√' + r2 : fmt(c) + '−√' + r2);
+  return make('u4-numberline', { c: c, p: p, q: q, point: point }, {
+    prompt: '한 눈금의 길이가 1인 모눈종이 위에 직각삼각형 ABC와 수직선을 그렸다. 점 A를 중심으로 하고 AC를 반지름으로 하는 원이 수직선과 만나는 점을 P, Q라고 할 때, 점 ' + point + '에 대응하는 수를 구하시오.',
+    figure: numberLineSvg(c, p, q), kind: 'input', answer: ans,
+    hint: '피타고라스 정리로 AC를 구하세요: AC² = AB² + BC². 점 A에 대응하는 수는 ' + fmt(c) + ' 예요.',
+    solution: 'AC² = ' + p + '² + ' + q + '² = ' + r2 + ' 이므로 AC = √' + r2 + '. 점 ' + point + '는 A(' + fmt(c) + ')에서 ' + (point === 'P' ? '오른쪽' : '왼쪽') + '으로 √' + r2 + ' 만큼 → ' + ans
+  });
+}
+function genU4CmpShift(rng) {
+  var k = randInt(rng, 1, 5), a = nonSquare(rng, 2, 30), sgn = rng() < 0.5 ? 1 : -1;
+  var v = k + sgn * Math.sqrt(a), m = rng() < 0.5 ? Math.floor(v) : Math.ceil(v);
+  var expr = k + (sgn > 0 ? ' + ' : ' − ') + '√' + a, rootFirst = rng() < 0.5;
+  var A = rootFirst ? expr : fmt(m), B = rootFirst ? fmt(m) : expr;
+  var ans = rootFirst ? (v < m ? '<' : '>') : (m < v ? '<' : '>');
+  var f = Math.floor(Math.sqrt(a)), lo = sgn > 0 ? k + f : k - f - 1, hi = sgn > 0 ? k + f + 1 : k - f;
+  return make('u4-cmp-shift', { k: k, a: a, sgn: sgn, m: m, rootFirst: rootFirst }, {
+    prompt: '두 수의 대소를 비교하시오.\n' + A + ' ○ ' + B, kind: 'compare', answer: ans,
+    hint: '두 수의 차의 부호를 보거나, √' + a + '가 어떤 두 정수 사이에 있는지 생각해 보세요.',
+    solution: f + ' < √' + a + ' < ' + (f + 1) + ' 이므로 ' + fmt(lo) + ' < ' + expr + ' < ' + fmt(hi) + '. 따라서 ' + A + ' ' + ans + ' ' + B
+  });
+}
+function genU4CmpBoth(rng) {
+  var k = randInt(rng, 1, 9), a = randInt(rng, 2, 30), b, sgn = rng() < 0.5 ? 1 : -1;
+  do { b = randInt(rng, 2, 30); } while (b === a);
+  var op = sgn > 0 ? ' + ' : ' − ', A = k + op + '√' + a, B = k + op + '√' + b;
+  var ans = (a < b) === (sgn > 0) ? '<' : '>';
+  return make('u4-cmp-both', { k: k, a: a, b: b, sgn: sgn }, {
+    prompt: '두 수의 대소를 비교하시오.\n' + A + ' ○ ' + B, kind: 'compare', answer: ans,
+    hint: '두 수에 ' + k + '이(가) 똑같이 있으니 ' + (sgn > 0 ? '√' + a + '와 √' + b : '−√' + a + '와 −√' + b) + '만 비교하면 돼요.',
+    solution: '(' + A + ') − (' + B + ') = ' + (sgn > 0 ? '√' + a + ' − √' + b : '−√' + a + ' + √' + b) + ' ' + (ans === '<' ? '< 0' : '> 0') + ' 이므로 ' + A + ' ' + ans + ' ' + B
+  });
+}
+function genU4CountInt(rng) {
+  var a = nonSquare(rng, 2, 30), b = nonSquare(rng, 2, 30), fa = Math.floor(Math.sqrt(a)), fb = Math.floor(Math.sqrt(b));
+  var count = fa + fb + 1;
+  return make('u4-count-int', { a: a, b: b }, {
+    prompt: '수직선 위에서 −√' + a + ' 와 √' + b + ' 사이에 있는 정수의 개수를 구하시오.', kind: 'input', answer: String(count), noRoot: true,
+    hint: '√' + a + '와 √' + b + '가 각각 어떤 두 정수 사이에 있는지 먼저 찾으세요.',
+    solution: '−' + (fa + 1) + ' < −√' + a + ' < −' + fa + ', ' + fb + ' < √' + b + ' < ' + (fb + 1) + ' 이므로 정수는 −' + fa + '부터 ' + fb + '까지 ' + count + '개'
+  });
+}
+
+GENERATORS[3] = { 1: [genU3PickIrr, genU3PickRat, genU3PickDec], 2: [genU3Classify, genU3Statements, genU3Table] };
+GENERATORS[4] = { 1: [genU4CmpIntRoot, genU4CmpNeg, genU4NumberLine], 2: [genU4CmpShift, genU4CmpBoth, genU4CountInt] };

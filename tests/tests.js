@@ -105,6 +105,47 @@ var ORACLE = {
   'u2-cmp-roots': function (p) { return cmp(Math.sqrt(p.x), Math.sqrt(p.y)); },
   'u2-cmp-mixed': function (p) { return p.rootFirst ? cmp(Math.sqrt(p.a), p.n) : cmp(p.n, Math.sqrt(p.a)); }
 };
+// 소단원 3·4 검산 도우미
+function oGcd(a, b) { while (b) { var t = b; b = a % b; a = t; } return a; }
+function oSq(n) { return Number.isInteger(Math.sqrt(n)); }
+function oRational(it) { var g = oGcd(it.p, it.q); return oSq(it.p / g) && oSq(it.q / g); }   // ±√(p/q)+add
+function oVal(it) { return it.sign * Math.sqrt(it.p / it.q) + it.add; }
+function idx(list, f) { var out = []; list.forEach(function (x, i) { if (f(x)) out.push(i); }); return out; }
+var TRUE_STATEMENTS = [
+  '순환소수가 아닌 무한소수는 무리수이다.',
+  '유리수와 무리수를 통틀어 실수라고 한다.',
+  '무리수는 (정수)/(0이 아닌 정수) 꼴로 나타낼 수 없다.',
+  '모든 유한소수는 유리수이다.',
+  '유리수와 무리수의 합은 무리수이다.',
+  '0은 유리수이다.'
+];
+ORACLE['u3-pick-irr'] = function (p) { return idx(p.items, function (it) { return !oRational(it); }); };
+ORACLE['u3-pick-rat'] = function (p) {
+  return idx(p.items, function (it) { return it.cat === 'rep' || it.cat === 'frac' || (it.cat === 'root' && oRational(it)); });
+};
+ORACLE['u3-pick-dec'] = function (p) { return idx(p.items, function (it) { return it.cat === 'nonrep'; }); };
+ORACLE['u3-classify'] = function (p) {
+  var rat = oRational(p.item), v = oVal(p.item), out = [];
+  if (rat && Math.abs(v - Math.round(v)) < 1e-9) out.push(0);
+  out.push(rat ? 1 : 2); out.push(3);
+  return out;
+};
+ORACLE['u3-statements'] = function (p) { return idx(p.texts, function (t) { return TRUE_STATEMENTS.indexOf(t) >= 0; }); };
+ORACLE['u3-table'] = function (p) { return (Math.round(Math.sqrt(p.x) * 1000) / 1000).toFixed(3); };
+ORACLE['u4-cmp-int-root'] = function (p) { return p.rootFirst ? cmp(Math.sqrt(p.b), p.r) : cmp(p.r, Math.sqrt(p.b)); };
+ORACLE['u4-cmp-neg'] = function (p) {
+  return p.form === 'roots' ? cmp(-Math.sqrt(p.a), -Math.sqrt(p.b)) : cmp(-p.n, -Math.sqrt(p.a));
+};
+ORACLE['u4-numberline'] = function (p) { return String(p.c + (p.point === 'P' ? 1 : -1) * Math.sqrt(p.p * p.p + p.q * p.q)); };
+ORACLE['u4-cmp-shift'] = function (p) {
+  var v = p.k + p.sgn * Math.sqrt(p.a);
+  return p.rootFirst ? cmp(v, p.m) : cmp(p.m, v);
+};
+ORACLE['u4-cmp-both'] = function (p) { return cmp(p.k + p.sgn * Math.sqrt(p.a), p.k + p.sgn * Math.sqrt(p.b)); };
+ORACLE['u4-count-int'] = function (p) {
+  var c = 0; for (var n = -20; n <= 20; n++) if (-Math.sqrt(p.a) < n && n < Math.sqrt(p.b)) c++;
+  return String(c);
+};
 function checkUnits(units) {
   units.forEach(function (unit) {
     [1, 2].forEach(function (stage) {
@@ -124,8 +165,20 @@ test('소단원 1·2 생성 문제 정답 검산', function () { checkUnits([1, 
 test('소단원 1·2 단계마다 유형 3개 이상', function () {
   [1, 2].forEach(function (u) { [1, 2].forEach(function (s) { eq(GENERATORS[u][s].length >= 3, true); }); });
 });
+test('소단원 3·4 생성 문제 정답 검산', function () { checkUnits([3, 4]); });
+test('소단원 3·4 단계마다 유형 3개 이상', function () {
+  [3, 4].forEach(function (u) { [1, 2].forEach(function (s) { eq(GENERATORS[u][s].length >= 3, true); }); });
+});
+test('모두 고르기는 정답이 1~3개', function () {
+  [GENERATORS[3][1], GENERATORS[3][2]].forEach(function (gens) { gens.forEach(function (g) {
+    for (var i = 0; i < 300; i++) { var q = g(Math.random); if (q.kind === 'multi' && q.type !== 'u3-classify') { if (q.answer.length < 1 || q.answer.length > 3) throw new Error(q.type + ' 정답 ' + q.answer.length + '개'); } }
+  }); });
+});
+test('수직선 문제에 그림', function () {
+  for (var i = 0; i < 20; i++) { var q = GENERATORS[4][1][2](Math.random); eq(q.type, 'u4-numberline'); eq(q.figure.indexOf('<svg') === 0, true); }
+});
 test('단계 안에서 같은 유형 이름이 겹치지 않음', function () {
-  [1, 2].forEach(function (u) { [1, 2].forEach(function (s) {
+  [1, 2, 3, 4].forEach(function (u) { [1, 2].forEach(function (s) {
     var types = GENERATORS[u][s].map(function (g) { return g(Math.random).type; });
     eq(types.length, Object.keys(types.reduce(function (o, t) { o[t] = 1; return o; }, {})).length);
   }); });
