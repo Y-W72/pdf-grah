@@ -224,9 +224,10 @@ test('단계 안에서 같은 유형 이름이 겹치지 않음', function () {
 // ---------- Task 5: 고난도·점검 문제·개념 카드 ----------
 // 선생님이 내용을 고칠 수 있으므로, 고정된 값이 아니라 "각 문제의 정답이 정답 처리되는가"를 봅니다.
 function complete(q) { return Boolean(q.prompt && q.hint && q.solution && q.kind && q.answer !== undefined); }
-test('고난도: 소단원마다 3문제, 정답은 정답 처리', function () {
+test('고난도: 소단원마다 9문제, 정답은 정답 처리', function () {
   [1, 2, 3, 4].forEach(function (u) {
-    eq(HARD[u].length, 3);
+    eq(HARD[u].length, 9);
+    eq(new Set(HARD[u].map(function (q) { return q.prompt + JSON.stringify(q.choices || ''); })).size, 9);
     HARD[u].forEach(function (q, i) {
       if (grade(q, q.answer) !== 'correct') throw new Error('고난도 ' + u + '-' + (i + 1));
       eq(complete(q), true);
@@ -264,6 +265,7 @@ test('모두 고르기 중복·범위 밖', function () {
   c.hard[3][1].answer = [9]; eq(validateContent(c).length, 1);
 });
 test('부등호 문제에 ○ 없음', function () { var c = copy(); c.unitTest[9].prompt = '4와 √15를 비교하시오.'; eq(validateContent(c).length, 1); });
+test('고난도 개수는 9', function () { var c = copy(); c.hard[1].push(c.hard[1][0]); eq(validateContent(c).length, 1); });
 test('빈칸과 개수', function () {
   var c = copy(); c.cards[1].points = []; eq(validateContent(c).length, 1);
   c = copy(); c.hard[2].pop(); eq(validateContent(c).length, 1);

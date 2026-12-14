@@ -3,6 +3,7 @@
 /* ========== 1. 내용 검사 ========== */
 
 var LEVELS = ['기본', '발전', '고난도'];
+var HARD_COUNT = 9;   // 소단원마다 고난도 문제 수 (학생에게는 3문제씩 무작위)
 var KIND_NAMES = { input: '직접 입력', choice: '하나 고르기', multi: '모두 고르기', compare: '부등호' };
 
 function isText(v) { return typeof v === 'string' && v.trim() !== ''; }
@@ -40,7 +41,7 @@ function validateContent(c) {
   function add(where, list) { list.forEach(function (m) { errors.push(where + ': ' + m); }); }
   [1, 2, 3, 4].forEach(function (u) {
     var list = (c.hard && c.hard[u]) || [];
-    if (list.length !== 3) add('고난도 ' + u, ['문제가 3개여야 해요.']);
+    if (list.length !== HARD_COUNT) add('고난도 ' + u, ['문제가 ' + HARD_COUNT + '개여야 해요.']);
     list.forEach(function (q, i) { add('고난도 ' + u + '-' + (i + 1), questionErrors(q)); });
     var card = c.cards && c.cards[u];
     if (!card || !isText(card.title) || !Array.isArray(card.points) || !card.points.length || !card.points.every(isText))
