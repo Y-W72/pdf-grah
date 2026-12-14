@@ -1,0 +1,78 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: #eef1f5; color: #1f2933;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-size: 16px; line-height: 1.6;
+}
+#app { max-width: 560px; margin: 0 auto; padding: 16px 14px 48px; }
+h1 { font-size: 24px; margin: 4px 0 12px; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: default; }
+
+/* 공통 */
+.small { font-size: 13px; color: #667085; margin-top: 6px; }
+.wide { display: block; width: 100%; margin-top: 12px; padding: 12px; border-radius: 10px; border: 1px solid #c9d2de; background: #fff; }
+.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: bold; }
+.primary:disabled { background: #9db6f3; border-color: #9db6f3; }
+.link { background: none; border: none; color: #2f6fed; padding: 6px 0; }
+.danger { color: #c0392b; display: block; margin: 24px auto 0; }
+.note { background: #fff6d6; border-radius: 10px; padding: 10px 12px; margin: 10px 0; font-size: 14px; }
+
+/* 첫 화면 */
+.bigq { background: #fff6d6; border-radius: 14px; padding: 14px 16px; font-size: 17px; }
+.unit { background: #fff; border-radius: 14px; padding: 14px; margin-top: 12px; box-shadow: 0 1px 3px #0001; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid #d5dbe3; background: #f2f4f7; color: #98a2b3; border-radius: 20px; padding: 6px 12px; font-size: 14px; }
+.chip.open { background: #2f6fed; border-color: #2f6fed; color: #fff; }
+.chip.done { background: #d9f2dc; border-color: #9fd8a6; color: #1e6b2b; }
+
+/* 풀이 화면 */
+.topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.topbar .title { font-weight: bold; flex: 1; }
+.dots { font-size: 14px; color: #2f6fed; letter-spacing: 1px; }
+.prompt { background: #fff; border-radius: 14px; padding: 18px 16px; font-size: 18px; margin-top: 8px; overflow-wrap: anywhere; }
+.figure-box { background: #fff; border-radius: 14px; padding: 10px; margin-top: 8px; overflow-x: auto; text-align: center; }
+.figure-box svg { max-width: 100%; height: auto; }
+.hint { background: #e8f0ff; border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: 15px; }
+.card { background: #fff; border-radius: 14px; padding: 16px; }
+.card li { margin-bottom: 8px; }
+
+.answer { margin-top: 12px; }
+.display { background: #fff; border: 2px solid #2f6fed; border-radius: 10px; min-height: 52px; padding: 10px; font-size: 22px; text-align: center; overflow-x: auto; }
+.placeholder { color: #98a2b3; font-size: 16px; }
+.keypad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.key { padding: 12px 0; border-radius: 10px; border: 1px solid #d5dbe3; background: #fff; font-size: 18px; }
+.key:active { background: #e8f0ff; }
+.cmp { display: flex; gap: 10px; justify-content: center; }
+.key.big { width: 72px; font-size: 26px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choice { text-align: left; padding: 12px; border-radius: 10px; border: 1px solid #d5dbe3; background: #fff; font-size: 18px; }
+.choice.on { border: 2px solid #2f6fed; background: #e8f0ff; }
+.answer.locked { opacity: 0.6; }
+
+.feedback { margin-top: 12px; }
+.feedback.correct, .feedback.wrong, .feedback.retype { border-radius: 10px; padding: 12px; }
+.feedback.correct { background: #d9f2dc; }
+.feedback.wrong { background: #ffe3e3; }
+.feedback.retype { background: #fff6d6; }
+
+/* 결과 표 */
+table.map, table.sqtable { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 14px; text-align: center; background: #fff; }
+table.map td, table.map th, table.sqtable td, table.sqtable th { border: 1px solid #d5dbe3; padding: 6px 4px; }
+table.sqtable th { background: #e8f5e9; }
+.ok { color: #1e6b2b; font-weight: bold; }
+.ng { color: #c0392b; font-weight: bold; }
+.review { background: #fff; border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 14px; }
+
+/* 수식: 근호와 분수 */
+.root { display: inline-flex; align-items: stretch; white-space: nowrap; }
+.rsign { padding-right: 1px; }
+.rad { border-top: 1.5px solid currentColor; padding: 0 2px; margin-top: 0.15em; }
+.frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.85em; line-height: 1.2; margin: 0 2px; }
+.frac .num { border-bottom: 1px solid currentColor; padding: 0 2px; }
+.frac .den { padding: 0 2px; }
+
+/* 마무리 */
+.reading { background: #fff; border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
+.ggb { width: 100%; height: 420px; margin-top: 10px; background: #fff; border-radius: 10px; }

@@ -39,7 +39,7 @@ function genU1RootInt(rng) {
   var n = randInt(rng, 2, 15), a = n * n;
   return make('u1-root-int', { a: a }, {
     prompt: a + '의 제곱근을 구하시오.', kind: 'input', answer: '±' + n, noRoot: true,
-    hint: '음의 제곱근도 있어요. 제곱해서 ' + a + '이 되는 수는 두 개입니다.',
+    hint: '음의 제곱근도 있어요. 제곱한 값이 ' + a + '인 수는 두 개입니다.',
     solution: n + '² = ' + a + ', (−' + n + ')² = ' + a + ' 이므로 ' + a + '의 제곱근은 ±' + n
   });
 }
@@ -69,14 +69,14 @@ function genU1RootFrac(rng) {
     var t = '{' + p * p + '/' + q * q + '}';
     return make('u1-root-frac', { value: (p * p) / (q * q) }, {
       prompt: t + '의 제곱근을 구하시오.', kind: 'input', answer: '±' + p + '/' + q, noRoot: true,
-      hint: '분자와 분모를 각각 제곱해서 ' + t + '이 되는 분수를 찾아요. 음의 제곱근도 잊지 마세요.',
+      hint: '분자와 분모를 각각 제곱한 값이 ' + t + '인 분수를 찾아요. 음의 제곱근도 잊지 마세요.',
       solution: '({' + p + '/' + q + '})² = ' + t + ' 이므로 제곱근은 ±{' + p + '/' + q + '}'
     });
   }
   var k = pick(rng, [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]), v = (k * k) / 100;
   return make('u1-root-frac', { value: v }, {
     prompt: fmt(v) + '의 제곱근을 구하시오.', kind: 'input', answer: '±' + fmt(k / 10), noRoot: true,
-    hint: '제곱해서 ' + fmt(v) + '이 되는 소수를 찾아요. 예: 0.3² = 0.09',
+    hint: '제곱한 값이 ' + fmt(v) + '인 소수를 찾아요. 예: 0.3² = 0.09',
     solution: fmt(k / 10) + '² = ' + fmt(v) + ' 이므로 제곱근은 ±' + fmt(k / 10)
   });
 }
@@ -288,7 +288,7 @@ function decItem(rng, cat) {
   if (cat === 'rep') {
     do { e = randInt(rng, 0, 9); } while (e === d);
     var r = '' + d + e;
-    return { cat: cat, text: ip + '.' + r + r + r + '… (' + r + '이(가) 계속 반복)' };
+    return { cat: cat, text: ip + '.' + r + r + r + '… (' + r + ' 반복)' };
   }
   var kind = randInt(rng, 0, 2);
   if (kind === 0) return { cat: cat, text: ip + '.' + d + '0' + d + '00' + d + '000' + d + '… (0이 하나씩 늘어남)' };
@@ -319,7 +319,7 @@ function genU3Classify(rng) {
   var v = it.sign * Math.sqrt(it.p / it.q) + it.add, integer = rat && Math.abs(v - Math.round(v)) < 1e-9;
   var answer = []; if (integer) answer.push(0); answer.push(rat ? 1 : 2); answer.push(3);
   return make('u3-classify', { item: itemParams(it) }, {
-    prompt: it.text + ' 이(가) 속하는 것을 모두 고르시오.', kind: 'multi', choices: CLASSES, answer: answer,
+    prompt: '수 ' + it.text + ' 가 속하는 것을 모두 고르시오.', kind: 'multi', choices: CLASSES, answer: answer,
     hint: '먼저 근호를 없앨 수 있는지 보세요. 유리수와 무리수는 모두 실수예요.',
     solution: it.text + (rat ? ' = ' + fmt(v) + ' → ' + (integer ? '정수, 유리수, 실수' : '유리수, 실수') : ' → 무리수, 실수')
   });
@@ -370,7 +370,7 @@ function genU3Table(rng) {
   return make('u3-table', { x: x }, {
     prompt: '아래 제곱근표를 이용하여 √' + xText + ' 의 어림값을 구하시오.', figure: html,
     kind: 'input', answer: sqrt3(x),
-    hint: '왼쪽 「수」 열에서 ' + rowText + ', 위쪽 줄에서 ' + c + '을(를) 찾아 만나는 칸을 읽어요.',
+    hint: '왼쪽 「수」 열에서 ' + rowText + ', 위쪽 줄에서 숫자 ' + c + ' 을 찾아 만나는 칸을 읽어요.',
     solution: rowText + '의 가로줄과 ' + c + '의 세로줄이 만나는 곳 → √' + xText + ' = ' + sqrt3(x)
   });
 }
@@ -464,7 +464,7 @@ function genU4CmpBoth(rng) {
   var ans = (a < b) === (sgn > 0) ? '<' : '>';
   return make('u4-cmp-both', { k: k, a: a, b: b, sgn: sgn }, {
     prompt: '두 수의 대소를 비교하시오.\n' + A + ' ○ ' + B, kind: 'compare', answer: ans,
-    hint: '두 수에 ' + k + '이(가) 똑같이 있으니 ' + (sgn > 0 ? '√' + a + '와 √' + b : '−√' + a + '와 −√' + b) + '만 비교하면 돼요.',
+    hint: '두 수에 같은 수 ' + k + ' 가 있으니 ' + (sgn > 0 ? '√' + a + '와 √' + b : '−√' + a + '와 −√' + b) + '만 비교하면 돼요.',
     solution: '(' + A + ') − (' + B + ') = ' + (sgn > 0 ? '√' + a + ' − √' + b : '−√' + a + ' + √' + b) + ' ' + (ans === '<' ? '< 0' : '> 0') + ' 이므로 ' + A + ' ' + ans + ' ' + B
   });
 }
@@ -594,3 +594,39 @@ var CARDS = {
     'a − b > 0 이면 a > b, a − b < 0 이면 a < b',
     '√5가 2와 3 사이에 있는 것처럼, 무리수가 어느 두 정수 사이에 있는지 찾으면 비교가 쉬워요.'] }
 };
+
+/* ---------- 마무리 자료 ---------- */
+var KEY_ANSWER = 'A3 용지는 A4 용지와 모양이 같고(닮음), 넓이가 2배예요.\n' +
+  '닮은 도형에서 길이가 k배가 되면 넓이는 k²배가 돼요. 넓이가 2배이려면 k² = 2, 즉 k = √2 배!\n' +
+  '√2 = 1.41421… 이므로 복사기는 약 141.4%로 확대해요. 200%로 확대하면 가로·세로가 모두 2배라 넓이는 4배가 됩니다.\n' +
+  '거꾸로 A3 → A4 축소는 {1/√2} ≈ 0.707, 즉 70.7%예요. 복사기 버튼에서 찾아보세요!';
+
+var EXTRAS = [
+  { title: '읽기 자료 ① 히파수스와 √2',
+    body: '고대 그리스의 피타고라스 학파는 모든 수를 정수의 비(분수)로 나타낼 수 있다고 믿었다고 해요.\n' +
+      '그런데 히파수스가 한 변의 길이가 1인 정사각형의 대각선의 길이는 정수의 비로 나타낼 수 없다는 사실을 알아냈다고 전해져요.\n' +
+      '그 길이가 바로 √2예요. 이렇게 분수로 나타낼 수 없는 수를 오늘날 「무리수」라고 불러요.' },
+  { title: '읽기 자료 ② 근호 기호 √ 는 어디서 왔을까?',
+    body: '√ 기호는 「뿌리」를 뜻하는 라틴어 radix의 첫 글자 r을 변형한 것으로 추측돼요.\n' +
+      '16세기 독일의 수학자 루돌프가 비슷한 기호를 썼고, 17세기 데카르트가 기호 위에 가로줄을 그어 어디까지가 근호 안인지 분명히 했어요.\n' +
+      '덕분에 √(2x+1)과 √(2x) + 1을 헷갈리지 않게 되었답니다.' },
+  { title: '고등학교에서는? ① 음수의 제곱근',
+    body: '중학교에서는 음수의 제곱근을 생각하지 않았지요? 제곱해서 음수가 되는 실수는 없기 때문이에요.\n' +
+      '고등학교에서는 제곱해서 −1이 되는 새로운 수 i를 정해서 √(−4) = 2i 처럼 음수의 제곱근도 다뤄요. 이렇게 넓힌 수를 「복소수」라고 해요.' },
+  { title: '고등학교에서는? ② 세제곱근, n제곱근',
+    body: '제곱해서 a가 되는 수가 제곱근이라면, 세제곱해서 a가 되는 수는 「세제곱근」이에요.\n' +
+      '예: 2³ = 8 이므로 2는 8의 세제곱근이에요. 이렇게 n제곱근으로 일반화해 나가요.\n' +
+      '생각해 보기: 부피가 2배인 정육면체를 만들려면 한 모서리를 몇 배로 해야 할까요?' },
+  { title: '생활 속 무리수',
+    body: 'A4 용지는 긴 변 297 mm ÷ 짧은 변 210 mm ≈ 1.414 ≈ √2 예요. 반으로 접어도 같은 모양이 되도록 정한 비율이랍니다.\n' +
+      '카메라 렌즈의 조리개 값 1.4, 2, 2.8, 4, 5.6, 8 … 은 약 √2 배씩 커지는 수예요. 한 칸 바꿀 때마다 빛의 양이 절반이 돼요.\n' +
+      '찾아보기: 우리 주변에서 √2, √3, π 같은 무리수가 숨어 있는 곳을 하나 더 찾아보세요.' }
+];
+
+var GGB_STEPS = [
+  '입력창에 <b>O=(0,0)</b>, <b>A=(1,0)</b>, <b>B=(1,1)</b> 을 하나씩 입력해 세 점을 찍어요.',
+  '<b>Polygon(O,A,B)</b> 를 입력해 직각삼각형을 그려요. 빗변 OB의 길이는? (피타고라스 정리)',
+  '<b>c=Circle(O,B)</b> 를 입력해 원점을 중심으로 B를 지나는 원을 그려요.',
+  '<b>P=Intersect(c, xAxis)</b> 를 입력해 원과 x축이 만나는 두 점 P₁, P₂를 찾아요. 왼쪽 창에서 x좌표가 −1.414…(= −√2), 1.414…(= √2)인지 확인해요.',
+  '도전: 입력창에 <b>B=(1,2)</b> 를 입력해 B를 옮기면 x축 위에 어떤 수가 찍힐까요? 예상해 보고 ±√5 ≈ ±2.236 인지 확인해 보세요.'
+];

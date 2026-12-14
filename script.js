@@ -267,3 +267,437 @@ function isUnlocked(progress, unit, stage) {
 function isTestUnlocked(progress) {
   return [1, 2, 3, 4].every(function (u) { return isDone(progress, u, 2); });
 }
+
+/* ========== 6. 화면: 공통 ========== */
+var UNIT_NAMES = { 1: '제곱근의 뜻', 2: '제곱근의 성질', 3: '무리수와 실수', 4: '실수의 대소 관계' };
+var STAGE_NAMES = { 1: '① 기본', 2: '② 보충', 3: '③ 고난도' };
+var app = null, progress = null, storage = null, keyHandler = null;
+
+function safeStorage() {
+  try { var s = window.localStorage; s.getItem(STORAGE_KEY); return s; }
+  catch (e) { return { getItem: function () { return null; }, setItem: function () {} }; }
+}
+function el(tag, cls, html) {
+  var e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+function button(label, cls, onClick) {
+  var b = el('button', cls, label); b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+function setKeys(fn) {
+  if (keyHandler) document.removeEventListener('keydown', keyHandler);
+  keyHandler = fn;
+  if (fn) document.addEventListener('keydown', fn);
+}
+function screen() { app.innerHTML = ''; setKeys(null); window.scrollTo(0, 0); return app; }
+function markDone(unit, stage) {
+  progress.units[unit] = progress.units[unit] || {};
+  progress.units[unit][stage] = true;
+  saveProgress(storage, progress);
+}
+// 여러 줄 문장 → HTML (줄마다 수식 표시)
+function mathBlock(text) { return String(text).split('\n').map(renderMath).join('<br>'); }
+function topBar(title, right) {
+  var bar = el('div', 'topbar');
+  bar.appendChild(button('← 처음', 'link', showHome));
+  bar.appendChild(el('span', 'title', title));
+  if (right) bar.appendChild(right);
+  return bar;
+}
+function answerText(q) {
+  if (q.kind === 'input') return renderMath(q.answer.replace(/(\d+)\/(\d+)/g, '{$1/$2}'));
+  if (q.kind === 'choice') return renderMath(q.choices[q.answer]);
+  if (q.kind === 'multi') return q.answer.map(function (i) { return renderMath(q.choices[i]); }).join(', ');
+  var lines = q.prompt.split('\n');
+  return renderMath(lines[lines.length - 1].replace('○', q.answer));
+}
+function retypeMessage(q, resp) {
+  if (q.kind === 'multi') return '하나 이상 골라 주세요.';
+  if (q.kind === 'choice') return '답을 하나 골라 주세요.';
+  if (q.kind === 'compare') return '부등호를 골라 주세요.';
+  var p = parseAnswer(resp);
+  if (p && q.noRoot && p.hasRoot) return '값은 맞아요! 이번에는 <b>근호를 사용하지 않고</b> 나타내 보세요. (예: √49 → 7)';
+  return '식을 읽을 수 없어요. 다시 써 주세요.<br>예: ±7, 2√5, −√(2/5), 3/4, 1+√3, 여러 개는 쉼표(,)로';
+}
+function showFeedback(box, q, result) {
+  box.className = 'feedback ' + result;
+  box.innerHTML = result === 'correct'
+    ? '⭕ <b>정답이에요!</b><div class="small">' + mathBlock(q.solution) + '</div>'
+    : '❌ <b>아쉬워요.</b> ' + mathBlock(q.hint) + '<br>정답: <b>' + answerText(q) + '</b><div class="small">' + mathBlock(q.solution) + '</div>';
+}
+
+/* ========== 7. 답 입력 영역 ========== */
+// 입력 방식(input·choice·multi·compare)에 맞는 답 영역. lock()으로 잠급니다.
+function renderAnswerArea(q, onSubmit) {
+  var box = el('div', 'answer'), locked = false;
+  box.lock = function () {
+    locked = true; box.classList.add('locked');
+    Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
+  };
+  function send(resp) { if (!locked) onSubmit(resp); }
+
+  if (q.kind === 'input') {
+    var text = '', disp = el('div', 'display');
+    var show = function () { disp.innerHTML = text ? renderMath(text) : '<span class="placeholder">답을 입력하세요</span>'; };
+    var add = function (t) {
+      if (locked) return;
+      if (t === '⌫') text = text.slice(0, -1);
+      else if (text.length < 40) text += t;
+      show();
+    };
+    show(); box.appendChild(disp);
+    var pad = el('div', 'keypad');
+    ['7', '8', '9', '√', '±', '4', '5', '6', '(', ')', '1', '2', '3', '+', '−', '0', '.', ',', '/', '⌫'].forEach(function (k) {
+      pad.appendChild(button(k, 'key', function () { add(k); }));
+    });
+    box.appendChild(pad);
+    box.appendChild(button('확인', 'wide primary', function () { send(text); }));
+    box.appendChild(el('div', 'small', 'PC 키보드도 됩니다: r = √, p = ±, Enter = 확인'));
+    setKeys(function (e) {
+      if (locked || e.ctrlKey || e.metaKey || e.altKey) return;
+      var k = e.key;
+      if (/^[0-9.,+()\/]$/.test(k)) add(k);
+      else if (k === '-') add('−');
+      else if (k === 'r' || k === 'R') add('√');
+      else if (k === 'p' || k === 'P') add('±');
+      else if (k === 'Backspace') { e.preventDefault(); add('⌫'); }
+      else if (k === 'Enter') { e.preventDefault(); send(text); }
+    });
+  } else if (q.kind === 'compare') {
+    var row = el('div', 'cmp');
+    ['<', '=', '>'].forEach(function (s) { row.appendChild(button(escapeHtml(s), 'key big', function () { send(s); })); });
+    box.appendChild(row);
+    setKeys(function (e) { if (['<', '=', '>'].indexOf(e.key) >= 0) send(e.key); });
+  } else {
+    var multi = q.kind === 'multi', chosen = [], list = el('div', 'choices');
+    if (multi) box.appendChild(el('div', 'small', '해당하는 것을 모두 고른 뒤 확인을 누르세요.'));
+    q.choices.forEach(function (c, i) {
+      var b = button(renderMath(c), 'choice', function () {
+        if (locked) return;
+        if (multi) {
+          var at = chosen.indexOf(i);
+          if (at >= 0) chosen.splice(at, 1); else chosen.push(i);
+          b.classList.toggle('on');
+        } else {
+          chosen = [i];
+          Array.prototype.forEach.call(list.children, function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+        }
+      });
+      list.appendChild(b);
+    });
+    box.appendChild(list);
+    var submitChoice = function () { send(multi ? chosen.slice() : (chosen.length ? chosen[0] : null)); };
+    box.appendChild(button('확인', 'wide primary', submitChoice));
+    setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); submitChoice(); } });
+  }
+  return box;
+}
+
+/* ========== 8. 첫 화면·개념 카드·①② 풀이 ========== */
+function showHome() {
+  var root = screen();
+  root.appendChild(el('h1', '', '제곱근과 실수'));
+  root.appendChild(el('div', 'bigq', '<b>생각해 볼 질문</b><br>넓이를 2배로 확대 복사하는데<br>왜 200%가 아니라 <b>141.4%</b>일까?' +
+    '<div class="small">네 소단원을 공부한 뒤 「마무리」에서 답해 봐요.</div>'));
+  [1, 2, 3, 4].forEach(function (u) {
+    var box = el('section', 'unit');
+    box.appendChild(el('h2', '', u + '. ' + UNIT_NAMES[u]));
+    var row = el('div', 'chips');
+    [1, 2, 3].forEach(function (s) {
+      var open = isUnlocked(progress, u, s), done = isDone(progress, u, s);
+      var state = done ? (s === 3 ? '완료' : '통과') : open ? '시작' : '잠김';
+      var b = button(STAGE_NAMES[s] + ' · ' + state, 'chip' + (done ? ' done' : open ? ' open' : ''), function () {
+        if (s === 1) showCard(u, function () { showPractice(u, 1); });
+        else if (s === 2) showPractice(u, 2);
+        else showHard(u);
+      });
+      b.disabled = !open;
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+    box.appendChild(button('개념 카드 보기', 'link', function () { showCard(u, showHome); }));
+    if (u === 4) box.appendChild(button(' · 지오지브라로 √2 찍어 보기', 'link', showGeoGebra));
+    root.appendChild(box);
+  });
+  var open = isTestUnlocked(progress);
+  var t = button(open ? '중단원 점검 (12문제)' : '🔒 중단원 점검 — 네 소단원의 ②를 통과하면 열려요', 'wide' + (open ? ' primary' : ''), showTest);
+  t.disabled = !open;
+  root.appendChild(t);
+  if (progress.test) root.appendChild(button('지난 점검 결과 보기', 'wide', function () { showResult(progress.test, null); }));
+  root.appendChild(button('마무리: 질문의 답 · 읽기 자료 · 고등학교 · 실생활', 'wide', showExtras));
+  root.appendChild(button('처음부터 다시 하기 (이 기기의 기록 지우기)', 'link danger', function () {
+    if (window.confirm('이 기기에 저장된 진행 기록을 모두 지울까요?')) {
+      progress = emptyProgress(); saveProgress(storage, progress); showHome();
+    }
+  }));
+}
+
+function showCard(unit, next) {
+  var root = screen(), c = CARDS[unit];
+  root.appendChild(topBar('개념 카드'));
+  var card = el('div', 'card');
+  card.appendChild(el('h2', '', unit + '. ' + c.title));
+  var ul = el('ul');
+  c.points.forEach(function (p) { ul.appendChild(el('li', '', renderMath(p))); });
+  card.appendChild(ul);
+  root.appendChild(card);
+  root.appendChild(button(next === showHome ? '처음으로' : '문제 풀러 가기', 'wide primary', next));
+  setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); next(); } });
+}
+
+function showRetryIntro(unit, cont) {
+  var root = screen(), c = CARDS[unit];
+  root.appendChild(topBar('다시 연습'));
+  root.appendChild(el('div', 'note', '3번 연속으로 틀렸어요. 괜찮아요! 개념을 다시 보고, <b>도움말을 보며 3문제</b>를 연습한 뒤 다시 도전해요.'));
+  var card = el('div', 'card'), ul = el('ul');
+  card.appendChild(el('h2', '', c.title));
+  c.points.forEach(function (p) { ul.appendChild(el('li', '', renderMath(p))); });
+  card.appendChild(ul);
+  root.appendChild(card);
+  root.appendChild(button('연습 시작', 'wide primary', cont));
+  setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); cont(); } });
+}
+
+function showPassed(unit, stage) {
+  var root = screen();
+  root.appendChild(topBar(UNIT_NAMES[unit]));
+  root.appendChild(el('div', 'bigq', '🎉 <b>3문제 연속 정답!</b><br>' + UNIT_NAMES[unit] + ' ' + STAGE_NAMES[stage] + ' 통과!'));
+  var go = stage === 1 ? function () { showPractice(unit, 2); } : function () { showHard(unit); };
+  root.appendChild(button(stage === 1 ? '② 보충 문제로' : '③ 고난도 문제로', 'wide primary', go));
+  root.appendChild(button('처음으로', 'wide', showHome));
+  setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+}
+
+function showPractice(unit, stage) {
+  var session = createSession(GENERATORS[unit][stage], Math.random);
+  function render(message) {
+    var root = screen(), st = session.state(), q = session.question();
+    var status = st.retryLeft > 0
+      ? '연습 ' + (4 - st.retryLeft) + '/3'
+      : '연속 정답 ' + '●●●'.slice(0, st.streak) + '○○○'.slice(0, 3 - st.streak);
+    root.appendChild(topBar(UNIT_NAMES[unit] + ' · ' + STAGE_NAMES[stage], el('span', 'dots', status)));
+    if (message) root.appendChild(el('div', 'note', message));
+    if (st.retryLeft > 0) root.appendChild(el('div', 'note', '도움말을 보며 연습하는 문제예요. 연속 정답에는 들어가지 않아요.'));
+    root.appendChild(el('div', 'prompt', mathBlock(q.prompt)));
+    if (q.figure) root.appendChild(el('div', 'figure-box', q.figure));
+    if (st.retryLeft > 0) root.appendChild(el('div', 'hint', '💡 ' + mathBlock(q.hint)));
+    var feedback = el('div', 'feedback');
+    var area = renderAnswerArea(q, function (resp) {
+      var r = session.submit(resp);
+      if (!r) return;
+      if (r.result === 'retype') { feedback.className = 'feedback retype'; feedback.innerHTML = retypeMessage(q, resp); return; }
+      area.lock();
+      showFeedback(feedback, q, r.result);
+      var ns = session.state();
+      if (ns.retryLeft === 0 && !ns.passed) root.querySelector('.dots').textContent = '연속 정답 ' + '●●●'.slice(0, ns.streak) + '○○○'.slice(0, 3 - ns.streak);
+      var after = function () {
+        if (r.event === 'pass') { markDone(unit, stage); showPassed(unit, stage); }
+        else if (r.event === 'retry-start') showRetryIntro(unit, function () { session.next(); render(); });
+        else if (r.event === 'retry-end') { session.next(); render('연습 끝! 이제 다시 3문제 연속 정답에 도전해요.'); }
+        else { session.next(); render(); }
+      };
+      var nextBtn = button(r.event === 'pass' ? '통과! 계속' : '다음 문제', 'wide primary', after);
+      feedback.appendChild(nextBtn);
+      setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); after(); } });
+      nextBtn.focus();
+    });
+    root.appendChild(area);
+    root.appendChild(feedback);
+  }
+  render();
+}
+
+/* ========== 9. ③ 고난도 ========== */
+// 문제당 2번까지 시도, 두 번 틀리면 풀이를 보여 줍니다. 3문제를 마치면 완료.
+function showHard(unit) {
+  var list = HARD[unit], correctCount = 0;
+  function render(i, tries) {
+    var root = screen(), q = list[i];
+    root.appendChild(topBar(UNIT_NAMES[unit] + ' · ' + STAGE_NAMES[3], el('span', 'dots', (i + 1) + ' / ' + list.length)));
+    if (tries === 1) root.appendChild(el('div', 'note', '한 번 더 도전해 보세요!'));
+    root.appendChild(el('div', 'prompt', mathBlock(q.prompt)));
+    if (tries === 1) root.appendChild(el('div', 'hint', '💡 ' + mathBlock(q.hint)));
+    var feedback = el('div', 'feedback'), done = false;
+    var area = renderAnswerArea(q, function (resp) {
+      if (done) return;
+      var r = grade(q, resp);
+      if (r === 'retype') { feedback.className = 'feedback retype'; feedback.innerHTML = retypeMessage(q, resp); return; }
+      if (r === 'wrong' && tries === 0) { render(i, 1); return; }
+      done = true; area.lock();
+      if (r === 'correct') correctCount++;
+      showFeedback(feedback, q, r);
+      var after = function () {
+        if (i + 1 < list.length) render(i + 1, 0);
+        else { markDone(unit, 3); showHardDone(unit, correctCount, list.length); }
+      };
+      var b = button(i + 1 < list.length ? '다음 문제' : '마치기', 'wide primary', after);
+      feedback.appendChild(b);
+      setKeys(function (e) { if (e.key === 'Enter') { e.preventDefault(); after(); } });
+      b.focus();
+    });
+    root.appendChild(area);
+    root.appendChild(feedback);
+  }
+  render(0, 0);
+}
+
+function showHardDone(unit, score, total) {
+  var root = screen();
+  root.appendChild(topBar(UNIT_NAMES[unit]));
+  root.appendChild(el('div', 'bigq', '🏁 <b>' + UNIT_NAMES[unit] + ' 고난도 완료!</b><br>' + total + '문제 중 ' + score + '문제를 맞혔어요.' +
+    (score < total ? '<div class="small">틀린 문제의 풀이를 다시 떠올려 보세요. 고난도는 다시 풀 수 있어요.</div>' : '')));
+  if (unit < 4) root.appendChild(button((unit + 1) + '. ' + UNIT_NAMES[unit + 1] + ' 시작하기', 'wide primary', function () { showCard(unit + 1, function () { showPractice(unit + 1, 1); }); }));
+  else if (isTestUnlocked(progress)) root.appendChild(button('중단원 점검 하러 가기', 'wide primary', showTest));
+  root.appendChild(button('처음으로', 'wide', showHome));
+}
+
+/* ========== 10. 중단원 점검 ========== */
+var LEVEL_STAGE = { '기본': 1, '발전': 2, '고난도': 3 };
+
+// 12문제를 중간 채점 없이 풀고, 끝나면 개념 지도를 보여 줍니다.
+function showTest() {
+  var answers = [], again = Boolean(progress.test);
+  function render(i) {
+    var root = screen(), q = UNIT_TEST[i];
+    root.appendChild(topBar('중단원 점검', el('span', 'dots', (i + 1) + ' / ' + UNIT_TEST.length)));
+    if (i === 0) root.appendChild(el('div', 'note', '한 문제에 한 번씩 답해요. 채점은 12문제를 모두 푼 뒤에 해요.' +
+      (again ? '<br>※ 두 번째부터는 같은 문제가 나오니 <b>복습용</b>으로 생각하세요.' : '')));
+    root.appendChild(el('div', 'small', UNIT_NAMES[q.unit] + ' · ' + q.level));
+    root.appendChild(el('div', 'prompt', mathBlock(q.prompt)));
+    var feedback = el('div', 'feedback'), done = false;
+    var area = renderAnswerArea(q, function (resp) {
+      if (done) return;
+      var r = grade(q, resp);
+      if (r === 'retype') { feedback.className = 'feedback retype'; feedback.innerHTML = retypeMessage(q, resp); return; }
+      done = true;
+      answers[i] = resp;
+      if (i + 1 < UNIT_TEST.length) render(i + 1);
+      else {
+        var results = UNIT_TEST.map(function (t, k) { return grade(t, answers[k]) === 'correct'; });
+        progress.test = results; saveProgress(storage, progress);
+        showResult(results, answers);
+      }
+    });
+    root.appendChild(area);
+    root.appendChild(feedback);
+  }
+  render(0);
+}
+
+function responseText(q, resp) {
+  if (resp === undefined || resp === null) return '-';
+  if (q.kind === 'input') return renderMath(resp);
+  if (q.kind === 'choice') return renderMath(q.choices[resp]);
+  if (q.kind === 'multi') return resp.map(function (i) { return renderMath(q.choices[i]); }).join(', ');
+  return escapeHtml(resp);
+}
+
+// results: 문제마다 맞음(true)/틀림(false). answers: 학생 답(없으면 문제별 풀이 생략)
+function showResult(results, answers) {
+  var root = screen(), score = results.filter(Boolean).length;
+  root.appendChild(topBar('나의 개념 지도'));
+  root.appendChild(el('div', 'bigq', '12문제 중 <b>' + score + '문제</b>를 맞혔어요.'));
+  var levels = ['기본', '발전', '고난도'];
+  var html = '<table class="map"><tr><th>소단원</th><th>기본</th><th>발전</th><th>고난도</th></tr>';
+  [1, 2, 3, 4].forEach(function (u) {
+    html += '<tr><th>' + UNIT_NAMES[u] + '</th>';
+    levels.forEach(function (l) {
+      var k = UNIT_TEST.findIndex(function (t) { return t.unit === u && t.level === l; });
+      html += results[k] ? '<td class="ok">○</td>' : '<td class="ng">×</td>';
+    });
+    html += '</tr>';
+  });
+  root.appendChild(el('div', '', html + '</table>'));
+  var wrong = UNIT_TEST.filter(function (t, k) { return !results[k]; });
+  if (!wrong.length) root.appendChild(el('div', 'note', '🎉 모든 칸이 ○예요! 「마무리」에서 생각해 볼 질문에 답해 보세요.'));
+  else {
+    root.appendChild(el('h2', '', '이렇게 다시 공부해 보세요'));
+    wrong.forEach(function (t) {
+      var stage = LEVEL_STAGE[t.level];
+      root.appendChild(button(t.unit + '. ' + UNIT_NAMES[t.unit] + ' — ' + STAGE_NAMES[stage] + ' 다시 풀기', 'wide', function () {
+        if (stage === 3) showHard(t.unit); else showPractice(t.unit, stage);
+      }));
+    });
+  }
+  if (answers) {
+    root.appendChild(el('h2', '', '문제별 풀이'));
+    UNIT_TEST.forEach(function (q, k) {
+      root.appendChild(el('div', 'review', '<b>' + (k + 1) + '. ' + (results[k] ? '<span class="ok">○</span>' : '<span class="ng">×</span>') + '</b> ' +
+        mathBlock(q.prompt) + '<br>내 답: ' + responseText(q, answers[k]) + ' · 정답: <b>' + answerText(q) + '</b>' +
+        '<div class="small">' + mathBlock(q.solution) + '</div>'));
+    });
+  }
+  root.appendChild(button('마무리 자료 보기', 'wide primary', showExtras));
+  root.appendChild(button('처음으로', 'wide', showHome));
+}
+
+/* ========== 11. 마무리·지오지브라 ========== */
+function showExtras() {
+  var root = screen();
+  root.appendChild(topBar('마무리'));
+  var q = el('div', 'reading');
+  q.appendChild(el('h2', '', '생각해 볼 질문'));
+  q.appendChild(el('p', '', '넓이를 2배로 확대 복사하는데 왜 200%가 아니라 <b>141.4%</b>일까?'));
+  q.appendChild(el('div', 'note', '먼저 스스로 답을 생각해 보세요. 💡 정사각형의 넓이가 2배가 되려면 한 변은 몇 배가 되어야 할까요?'));
+  var ans = el('div', '', mathBlock(KEY_ANSWER));
+  ans.hidden = true;
+  var reveal = button('답 보기', 'wide', function () { ans.hidden = false; reveal.remove(); });
+  q.appendChild(reveal);
+  q.appendChild(ans);
+  root.appendChild(q);
+  root.appendChild(button('지오지브라로 √2를 수직선에 찍어 보기', 'wide primary', showGeoGebra));
+  EXTRAS.forEach(function (x) {
+    var box = el('div', 'reading');
+    box.appendChild(el('h2', '', x.title));
+    box.appendChild(el('div', '', mathBlock(x.body)));
+    root.appendChild(box);
+  });
+  root.appendChild(button('처음으로', 'wide', showHome));
+}
+
+var GGB_SCRIPT = 'https://www.geogebra.org/apps/deployggb.js';
+var GGB_PAGE = 'https://www.geogebra.org/classic';
+
+function showGeoGebra() {
+  var root = screen();
+  root.appendChild(topBar('지오지브라로 √2 찍기'));
+  var steps = el('div', 'reading');
+  steps.appendChild(el('h2', '', '따라 해 보기'));
+  steps.appendChild(el('ol', '', GGB_STEPS.map(function (s) { return '<li>' + s + '</li>'; }).join('')));
+  root.appendChild(steps);
+  var holder = el('div', 'ggb'), status = el('div', 'small', '작도판을 불러오는 중이에요… (인터넷이 필요해요)');
+  holder.id = 'ggb';
+  root.appendChild(status);
+  root.appendChild(holder);
+  root.appendChild(el('div', 'small', '작도판이 안 보이면 <a href="' + GGB_PAGE + '" target="_blank" rel="noopener">새 창에서 지오지브라 열기</a>'));
+  root.appendChild(button('처음으로', 'wide', showHome));
+  function inject() {
+    try {
+      new window.GGBApplet({ appName: 'classic', perspective: 'AG', width: holder.clientWidth || 340, height: 420,
+        showToolBar: true, showAlgebraInput: true, showMenuBar: false, enableShiftDragZoom: true }, true).inject('ggb');
+      status.textContent = '아래 작도판의 입력창에 순서대로 입력해 보세요.';
+    } catch (e) { status.innerHTML = '작도판을 열지 못했어요. 아래 링크를 이용하세요.'; }
+  }
+  if (window.GGBApplet) { inject(); return; }
+  var s = document.createElement('script');
+  s.src = GGB_SCRIPT;
+  s.onload = inject;
+  s.onerror = function () { status.innerHTML = '작도판을 불러오지 못했어요(인터넷 연결 확인). 아래 링크를 이용하세요.'; };
+  document.head.appendChild(s);
+}
+
+/* ========== 시작 ========== */
+if (typeof document !== 'undefined') {
+  document.addEventListener('DOMContentLoaded', function () {
+    app = document.getElementById('app');
+    if (!app) return;
+    storage = safeStorage();
+    progress = loadProgress(storage);
+    showHome();
+  });
+}
