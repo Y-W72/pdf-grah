@@ -4,6 +4,7 @@
 
 var LEVELS = ['기본', '발전', '고난도'];
 var HARD_COUNT = 9;   // 소단원마다 고난도 문제 수 (학생에게는 3문제씩 무작위)
+var EXTRA_COUNT = 11, THINK_COUNT = 6;
 var TEST_COUNT = 36;  // 점검: 소단원×수준 12칸 × 3문제 (학생에게는 칸마다 1문제씩)
 var KIND_NAMES = { input: '직접 입력', choice: '하나 고르기', multi: '모두 고르기', compare: '부등호' };
 
@@ -57,8 +58,15 @@ function validateContent(c) {
   });
   if (!isText(c.keyAnswer)) add('핵심 질문의 답', ['내용이 비어 있어요.']);
   var extras = c.extras || [];
-  if (extras.length !== 5) add('읽기 자료', ['5개여야 해요.']);
+  if (extras.length !== EXTRA_COUNT) add('읽기 자료', [EXTRA_COUNT + '개여야 해요.']);
   extras.forEach(function (x, i) { if (!x || !isText(x.title) || !isText(x.body)) add('읽기 자료 ' + (i + 1), ['제목과 본문을 써 주세요.']); });
+  var thinks = c.thinks || [];
+  if (thinks.length !== THINK_COUNT) add('생각해 볼 것', [THINK_COUNT + '개여야 해요.']);
+  thinks.forEach(function (x, i) { if (!x || !isText(x.question) || !isText(x.guide)) add('생각해 볼 것 ' + (i + 1), ['질문과 길잡이를 써 주세요.']); });
+  (c.papers || []).forEach(function (x, i) {
+    if (!x || !isText(x.cite) || !isText(x.note)) add('참고 논문 ' + (i + 1), ['서지 정보와 시사점을 써 주세요.']);
+    else if (typeof x.url !== 'string' || !/^https:\/\/\S+$/.test(x.url)) add('참고 논문 ' + (i + 1), ['링크는 https:// 로 시작해야 해요.']);
+  });
   return errors;
 }
 
@@ -161,7 +169,7 @@ function buildSaver(repo) {
 
 /* ========== 5. 교사 화면 ========== */
 
-var TABS = [['hard', '고난도'], ['test', '중단원 점검'], ['cards', '개념 카드'], ['reading', '읽기 자료'], ['auto', '자동 문제 보기']];
+var TABS = [['hard', '고난도'], ['test', '중단원 점검'], ['cards', '개념 카드'], ['reading', '읽기 자료'], ['papers', '참고 논문'], ['auto', '자동 문제 보기']];
 var ERROR_TEXT = {
   auth: '토큰이 틀렸거나 만료됐어요. 토큰을 다시 확인해 주세요.',
   forbidden: '이 토큰으로는 읽거나 저장할 수 없어요. Y-W72 계정의 토큰인지, pdf-grah 저장소에 Contents: Read and write 권한이 있는지 확인해 주세요.',
@@ -187,6 +195,8 @@ function startTeacher(root) {
     if (path[0] === 'unitTest') return '점검 ' + (path[1] + 1);
     if (path[0] === 'cards') return '개념 카드 ' + path[1];
     if (path[0] === 'keyAnswer') return '핵심 질문의 답';
+    if (path[0] === 'thinks') return '생각해 볼 것 ' + (path[1] + 1);
+    if (path[0] === 'papers') return '참고 논문 ' + (path[1] + 1);
     return '읽기 자료 ' + (path[1] + 1);
   }
   function getAt(c, path) { return path.reduce(function (o, k) { return o[k]; }, c); }
@@ -281,7 +291,11 @@ function startTeacher(root) {
       [1, 2, 3, 4].forEach(function (u) { item(['cards', u]); });
     } else if (T.tab === 'reading') {
       item(['keyAnswer']);
+      T.content.thinks.forEach(function (x, i) { item(['thinks', i]); });
       T.content.extras.forEach(function (x, i) { item(['extras', i]); });
+    } else if (T.tab === 'papers') {
+      root.appendChild(el('div', 'small', '검색으로 실제로 있는 것을 확인한 논문만 넣었어요. 학생 화면에는 나오지 않아요.'));
+      T.content.papers.forEach(function (x, i) { item(['papers', i]); });
     } else showAuto();
   }
 
@@ -303,6 +317,8 @@ function startTeacher(root) {
     if (path[0] === 'hard' || path[0] === 'unitTest') return questionView(v);
     if (path[0] === 'cards') return '<b>' + escapeHtml(v.title) + '</b><ul>' + v.points.map(function (p) { return '<li>' + renderMath(p) + '</li>'; }).join('') + '</ul>';
     if (path[0] === 'keyAnswer') return mathBlock(v);
+    if (path[0] === 'thinks') return '<b>' + mathBlock(v.question) + '</b><div class="small">길잡이: ' + mathBlock(v.guide) + '</div>';
+    if (path[0] === 'papers') return paperListHtml([v]);
     return '<b>' + escapeHtml(v.title) + '</b><div>' + mathBlock(v.body) + '</div>';
   }
   function item(path) {
@@ -418,7 +434,14 @@ function startTeacher(root) {
           T.edit.draft.points = v.split('\n').filter(function (l) { return l.trim() !== ''; });
         });
       } else if (path[0] === 'keyAnswer') field('내용', T.edit.draft, 8, function (v) { T.edit.draft = v; });
-      else {
+      else if (path[0] === 'thinks') {
+        field('질문', T.edit.draft.question, 2, function (v) { T.edit.draft.question = v; });
+        field('생각 길잡이', T.edit.draft.guide, 5, function (v) { T.edit.draft.guide = v; });
+      } else if (path[0] === 'papers') {
+        field('서지 정보', T.edit.draft.cite, 3, function (v) { T.edit.draft.cite = v; });
+        field('링크 (https://…)', T.edit.draft.url, 0, function (v) { T.edit.draft.url = v.trim(); });
+        field('수업 시사점', T.edit.draft.note, 3, function (v) { T.edit.draft.note = v; });
+      } else {
         field('제목', T.edit.draft.title, 0, function (v) { T.edit.draft.title = v; });
         field('본문', T.edit.draft.body, 8, function (v) { T.edit.draft.body = v; });
       }

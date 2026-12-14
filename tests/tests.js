@@ -439,6 +439,23 @@ test('새 유형: 보기 중복 없음, 고를 정답 있음', function () {
   });
 });
 
+// ---------- 읽을거리·생각해 볼 것·참고 논문 ----------
+test('읽을거리 11, 생각해 볼 것 6, 논문 7', function () {
+  eq([EXTRAS.length, CONTENT.thinks.length, CONTENT.papers.length], [11, 6, 7]);
+  CONTENT.thinks.forEach(function (t) { eq(Boolean(t.question && t.guide), true); });
+  CONTENT.papers.forEach(function (x) { eq(Boolean(x.cite && x.note) && x.url.indexOf('https://') === 0, true); });
+});
+test('생각해 볼 것·논문 검사', function () {
+  var c = copy(); c.thinks[0].guide = ' '; eq(validateContent(c).length, 1);
+  c = copy(); c.papers[0].url = 'javascript:alert(1)'; eq(validateContent(c).length, 1);
+  c = copy(); c.papers.pop(); eq(validateContent(c), []);          // 논문 수는 자유
+  c = copy(); c.thinks.pop(); eq(validateContent(c).length, 1);
+});
+test('논문 목록 화면은 글자를 이스케이프', function () {
+  var h = paperListHtml([{ cite: '<b>제목</b>', url: 'https://example.org/?a=1&b=2', note: 'x < y' }]);
+  eq(h.indexOf('<b>제목') < 0, true); eq(h.indexOf('rel="noopener"') > 0, true); eq(h.indexOf('&amp;b=2') > 0, true);
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   Promise.all(__pending).then(function () {

@@ -138,3 +138,9 @@ table.map td, table.map th, table.sqtable td, table.sqtable th { border-color: #
 /* 교사 화면은 색만 맞추고 단순하게 */
 #teacher .card { box-shadow: none; }
 #teacher .chip:not(.open) { color: var(--ink); }
+
+/* 생각해 볼 것 · 참고 논문 */
+.think { border-top: 1px dashed #c3cbdc; padding-top: 8px; margin-top: 10px; }
+.think p { margin: 0 0 6px; }
+.think textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1.5px solid #c3cbdc; border-radius: 8px; resize: vertical; }
+.papers li { margin-bottom: 10px; }

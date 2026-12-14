@@ -558,7 +558,7 @@ function showHome() {
   t.disabled = !open;
   root.appendChild(t);
   if (progress.test) root.appendChild(button('지난 점검 결과 보기', 'wide', function () { var r = testRecord(progress); showResult(r.results, null, r.picks); }));
-  root.appendChild(button('마무리: 질문의 답 · 읽기 자료 · 고등학교 · 실생활', 'wide', showExtras));
+  root.appendChild(button('마무리: 질문의 답 · 생각해 볼 것 · 읽기 자료', 'wide', showExtras));
   root.appendChild(button('처음부터 다시 하기 (이 기기의 기록 지우기)', 'link danger', function () {
     if (window.confirm('이 기기에 저장된 진행 기록을 모두 지울까요?')) {
       progress = emptyProgress(); saveProgress(storage, progress); showHome();
@@ -794,6 +794,21 @@ function showExtras() {
   q.appendChild(ans);
   root.appendChild(q);
   root.appendChild(button('지오지브라로 √2를 수직선에 찍어 보기', 'wide primary', showGeoGebra));
+  var think = el('div', 'reading');
+  think.appendChild(el('h2', '', '생각해 볼 것'));
+  think.appendChild(el('div', 'small', '먼저 내 생각을 적어 본 뒤 길잡이를 열어 보세요. 적은 내용은 저장되지 않아요.'));
+  (CONTENT.thinks || []).forEach(function (t, i) {
+    var box = el('div', 'think');
+    box.appendChild(el('p', '', '<b>' + (i + 1) + '.</b> ' + mathBlock(t.question)));
+    var mine = el('textarea'); mine.rows = 2; mine.placeholder = '내 생각';
+    box.appendChild(mine);
+    var guide = el('div', 'hint', mathBlock(t.guide)); guide.hidden = true;
+    var open = button('생각 길잡이 보기', 'link', function () { guide.hidden = false; open.remove(); });
+    box.appendChild(open);
+    box.appendChild(guide);
+    think.appendChild(box);
+  });
+  root.appendChild(think);
   EXTRAS.forEach(function (x) {
     var box = el('div', 'reading');
     box.appendChild(el('h2', '', escapeHtml(x.title)));
@@ -801,6 +816,14 @@ function showExtras() {
     root.appendChild(box);
   });
   root.appendChild(button('처음으로', 'wide', showHome));
+}
+
+// 참고 논문 목록 (교사 화면). 글자는 모두 이스케이프합니다.
+function paperListHtml(papers) {
+  return '<ol class="papers">' + papers.map(function (x) {
+    return '<li>' + escapeHtml(x.cite) + '<br><a href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">원문 보기</a>' +
+      '<div class="small">' + escapeHtml(x.note) + '</div></li>';
+  }).join('') + '</ol>';
 }
 
 var GGB_SCRIPT = 'https://www.geogebra.org/apps/deployggb.js';
