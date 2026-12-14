@@ -86,6 +86,51 @@ test('잠금', function () {
   eq(isTestUnlocked(all), true);
 });
 
+// ---------- Task 3·4: 생성 문제 검산 ----------
+// 생성기와 따로, params만 보고 정답 응답을 계산합니다(Math.sqrt 사용).
+function cmp(x, y) { return Math.abs(x - y) < 1e-12 ? '=' : (x < y ? '<' : '>'); }
+var ORACLE = {
+  'u1-root-int': function (p) { return '±' + Math.sqrt(p.a); },
+  'u1-noroot': function (p) { return String(p.sign * Math.sqrt(p.a)); },
+  'u1-radical-sign': function (p) { return String((p.which === '양' ? 1 : -1) * Math.sqrt(p.a)); },
+  'u1-root-frac': function (p) { return '±' + Math.sqrt(p.value); },
+  'u1-which': function (p) { return p.choices.indexOf(p.ask === 'of' ? '±√' + p.a : '√' + p.a); },
+  'u1-root-of-root': function (p) { return '±' + Math.sqrt(Math.sqrt(p.a)); },
+  'u2-sq-pos': function (p) { return String(p.value); },
+  'u2-sq-neg': function (p) { return String(p.outerNeg ? -p.value : p.value); },
+  'u2-root-sq': function (p) { return String(p.neg ? -p.value : p.value); },
+  'u2-root-negsq': function (p) { return String(p.neg ? -p.value : p.value); },
+  'u2-addsub': function (p) { return String(p.op === '+' ? p.a + p.b : p.a - p.b); },
+  'u2-muldiv': function (p) { return String(p.form === 'mul' ? p.a * (p.b / p.a) : p.a / p.b); },
+  'u2-cmp-roots': function (p) { return cmp(Math.sqrt(p.x), Math.sqrt(p.y)); },
+  'u2-cmp-mixed': function (p) { return p.rootFirst ? cmp(Math.sqrt(p.a), p.n) : cmp(p.n, Math.sqrt(p.a)); }
+};
+function checkUnits(units) {
+  units.forEach(function (unit) {
+    [1, 2].forEach(function (stage) {
+      GENERATORS[unit][stage].forEach(function (gen) {
+        for (var i = 0; i < 500; i++) {
+          var q = gen(Math.random);
+          if (!ORACLE[q.type]) throw new Error('검산 없음: ' + q.type);
+          var r = grade(q, ORACLE[q.type](q.params));
+          if (r !== 'correct') throw new Error(q.type + ' ' + JSON.stringify(q.params) + ' → ' + r + ' (정답 ' + JSON.stringify(q.answer) + ')');
+          if (!(q.prompt && q.hint && q.solution && q.key)) throw new Error(q.type + ' 빠진 항목');
+        }
+      });
+    });
+  });
+}
+test('소단원 1·2 생성 문제 정답 검산', function () { checkUnits([1, 2]); });
+test('소단원 1·2 단계마다 유형 3개 이상', function () {
+  [1, 2].forEach(function (u) { [1, 2].forEach(function (s) { eq(GENERATORS[u][s].length >= 3, true); }); });
+});
+test('단계 안에서 같은 유형 이름이 겹치지 않음', function () {
+  [1, 2].forEach(function (u) { [1, 2].forEach(function (s) {
+    var types = GENERATORS[u][s].map(function (g) { return g(Math.random).type; });
+    eq(types.length, Object.keys(types.reduce(function (o, t) { o[t] = 1; return o; }, {})).length);
+  }); });
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
   document.getElementById('summary').textContent = '통과 ' + __passed + ' / 실패 ' + __failed.length;
