@@ -79,3 +79,68 @@ function parseContent(text) {
   if (!m) throw new Error('content.js 형식이 아니에요.');
   return JSON.parse(m[1]);
 }
+
+/* ========== 3. GitHub 연결 ========== */
+
+var REPO_OWNER = 'Y-W72', REPO_NAME = 'pdf-grah', REPO_BRANCH = 'main', REPO_PATH = 'content.js';
+var API = 'https://api.github.com';
+
+function toBase64(text) {
+  var bytes = new TextEncoder().encode(text), bin = '';
+  for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function fromBase64(b64) {
+  var bin = atob(String(b64).replace(/\s+/g, ''));
+  return new TextDecoder('utf-8').decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); }));
+}
+function teacherError(code) { var e = new Error(code); e.code = code; return e; }
+function codeForStatus(status) {
+  if (status === 401) return 'auth';
+  if (status === 403 || status === 404) return 'forbidden';
+  if (status === 409 || status === 422) return 'conflict';
+  return 'network';
+}
+
+// 토큰은 api.github.com 으로만 보냅니다.
+function createRepo(fetchFn, token) {
+  var fileUrl = API + '/repos/' + REPO_OWNER + '/' + REPO_NAME + '/contents/' + REPO_PATH;
+  function call(url, method, body) {
+    var opt = { method: method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' } };
+    if (body) opt.body = JSON.stringify(body);
+    return fetchFn(url, opt).then(function (res) {
+      if (!res.ok) throw teacherError(codeForStatus(res.status));
+      return res.json();
+    }, function () { throw teacherError('network'); });
+  }
+  return {
+    verify: function () {
+      return call(API + '/user').then(function (u) {
+        if (String(u.login).toLowerCase() !== REPO_OWNER.toLowerCase()) throw teacherError('forbidden');
+        return { login: u.login };
+      });
+    },
+    load: function () {
+      return call(fileUrl + '?ref=' + REPO_BRANCH).then(function (f) {
+        try { return { content: parseContent(fromBase64(f.content)), sha: f.sha }; }
+        catch (e) { throw teacherError('format'); }
+      });
+    },
+    save: function (content, sha) {
+      return call(fileUrl, 'PUT', { message: '교사 화면에서 내용 수정', content: toBase64(serializeContent(content)), sha: sha, branch: REPO_BRANCH })
+        .then(function (r) { return { sha: r.content.sha }; });
+    }
+  };
+}
+
+/* ========== 4. 토큰 보관 ========== */
+
+var TOKEN_KEY = 'sqrt-teacher-token';
+// 기본은 창을 닫으면 사라지는 session, 「기억」을 고른 때만 local
+function saveToken(token, remember, session, local) {
+  (remember ? local : session).setItem(TOKEN_KEY, token);
+  (remember ? session : local).removeItem(TOKEN_KEY);
+}
+function loadToken(session, local) { return session.getItem(TOKEN_KEY) || local.getItem(TOKEN_KEY) || null; }
+function clearToken(session, local) { session.removeItem(TOKEN_KEY); local.removeItem(TOKEN_KEY); }

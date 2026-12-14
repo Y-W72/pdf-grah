@@ -9,6 +9,12 @@ function test(name, fn) {
   catch (err) { __failed.push(name + ' — ' + (err && err.message ? err.message : err)); }
 }
 
+var __pending = [];
+function testAsync(name, fn) {
+  __pending.push(Promise.resolve().then(fn).then(function () { __passed++; },
+    function (err) { __failed.push(name + ' — ' + (err && (err.message || err.code) ? (err.message || err.code) : err)); }));
+}
+
 // ---------- Task 1: 답 해석·채점·수식 표시 ----------
 var q7 = { kind: 'input', answer: '±7', noRoot: true };
 test('같은 답의 표기', function () { ['±7', '7,−7', ' -7 , 7 '].forEach(function (a) { eq(grade(q7, a), 'correct'); }); });
@@ -268,9 +274,65 @@ test('왕복', function () { var c = copy(); c.hard[1][0].prompt = 'a<b "따옴�
 test('저장 파일도 전역 이름을 잇는다', function () { eq(serializeContent(copy()).indexOf('var HARD = CONTENT.hard') > 0, true); });
 test('다른 형식', function () { var ok = false; try { parseContent('alert(1)'); } catch (e) { ok = true; } eq(ok, true); });
 
+// ---------- 교사 화면: GitHub 연결·토큰 ----------
+function fakeFetch(handlers, log) {
+  return function (url, opt) {
+    opt = opt || {}; log.push({ url: url, opt: opt });
+    var r = handlers(url, opt);
+    if (r.fail) return Promise.reject(new TypeError('network'));
+    return Promise.resolve({ status: r.status || 200, ok: (r.status || 200) < 300, json: function () { return Promise.resolve(r.body); } });
+  };
+}
+function codeOf(promise) { return promise.then(function () { return 'none'; }, function (e) { return e.code; }); }
+testAsync('저장한 내용을 그대로 다시 읽음', function () {
+  var c = copy(); c.cards[1].title = '한글 제목 0.3\u0307 √';
+  var file = null, log = [];
+  var repo = createRepo(fakeFetch(function (url, opt) {
+    if (opt.method === 'PUT') { file = JSON.parse(opt.body).content; return { body: { content: { sha: 'sha2' } } }; }
+    return { body: { sha: 'sha1', content: file.replace(/(.{60})/g, '$1\n'), encoding: 'base64' } };
+  }, log), 'fake-token');
+  return repo.save(c, 'sha1').then(function (r) {
+    eq(r.sha, 'sha2');
+    var body = JSON.parse(log[0].opt.body);
+    eq([body.sha, body.branch], ['sha1', 'main']);
+    return repo.load();
+  }).then(function (r) {
+    eq(r.content, c); eq(r.sha, 'sha1');
+    eq(log.every(function (x) { return x.url.indexOf('https://api.github.com/') === 0; }), true);
+    eq(log[0].opt.headers.Authorization, 'Bearer fake-token');
+    eq(log[1].opt.cache, 'no-store');
+  });
+});
+testAsync('오류 구분', function () {
+  function with_(r) { return createRepo(fakeFetch(function () { return r; }, []), 't'); }
+  return Promise.all([
+    codeOf(with_({ status: 401, body: {} }).verify()),
+    codeOf(with_({ status: 403, body: {} }).save(copy(), 's')),
+    codeOf(with_({ status: 404, body: {} }).save(copy(), 's')),
+    codeOf(with_({ status: 409, body: {} }).save(copy(), 's')),
+    codeOf(with_({ status: 422, body: {} }).save(copy(), 's')),
+    codeOf(with_({ fail: true }).load()),
+    codeOf(with_({ body: { sha: 'x', content: btoa('hello') } }).load()),
+    codeOf(with_({ body: { login: 'someone-else' } }).verify())
+  ]).then(function (codes) { eq(codes, ['auth', 'forbidden', 'forbidden', 'conflict', 'conflict', 'network', 'format', 'forbidden']); });
+});
+testAsync('저장소 주인만 로그인', function () {
+  return createRepo(fakeFetch(function () { return { body: { login: 'Y-W72' } }; }, []), 't').verify()
+    .then(function (r) { eq(r.login, 'Y-W72'); });
+});
+function memStore() { var m = {}; return { getItem: function (k) { return k in m ? m[k] : null; }, setItem: function (k, v) { m[k] = v; }, removeItem: function (k) { delete m[k]; }, m: m }; }
+test('기억 안 함이면 창을 닫으면 사라지는 곳에만', function () {
+  var s = memStore(), l = memStore();
+  saveToken('abc', false, s, l); eq(Object.keys(l.m).length, 0); eq(loadToken(s, l), 'abc');
+  saveToken('def', true, s, l); eq(loadToken(memStore(), l), 'def');
+  clearToken(s, l); eq(loadToken(s, l), null);
+});
+
 // ---------- 결과 표시 (항상 마지막) ----------
 window.addEventListener('load', function () {
+  Promise.all(__pending).then(function () {
   document.getElementById('summary').textContent = '통과 ' + __passed + ' / 실패 ' + __failed.length;
   var ol = document.getElementById('failures');
   __failed.forEach(function (f) { var li = document.createElement('li'); li.textContent = f; ol.appendChild(li); });
+  });
 });
