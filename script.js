@@ -176,3 +176,94 @@ function grade(q, response) {
   }
   return 'retype';
 }
+
+/* ========== 4. 풀이 규칙 ========== */
+
+// 3회 연속 정답이면 통과, 3회 연속 오답이면 도움말 연습 3문제(통과 횟수 제외).
+function createStage() {
+  return { streak: 0, wrong: 0, retryLeft: 0, passed: false };
+}
+
+function applyResult(state, correct) {
+  var s = { streak: state.streak, wrong: state.wrong, retryLeft: state.retryLeft, passed: state.passed };
+  var event = null;
+  if (s.retryLeft > 0) {
+    s.retryLeft--;
+    if (s.retryLeft === 0) { s.streak = 0; s.wrong = 0; event = 'retry-end'; }
+  } else if (correct) {
+    s.streak++; s.wrong = 0;
+    if (s.streak >= 3) { s.passed = true; event = 'pass'; }
+  } else {
+    s.streak = 0; s.wrong++;
+    if (s.wrong >= 3) { s.wrong = 0; s.retryLeft = 3; event = 'retry-start'; }
+  }
+  return { state: s, event: event };
+}
+
+// 유형을 차례로 돌리며 문제를 냅니다. 이미 낸 문제(key)는 피하고, 바닥나면 직전 문제만 피합니다.
+function createSession(generators, rng) {
+  var idx = Math.floor(rng() * generators.length), used = {}, lastKey = null;
+  var stage = createStage(), current = null, graded = false;
+
+  function make() {
+    var gen = generators[idx % generators.length];
+    idx++;
+    var q = null, i;
+    for (i = 0; i < 50; i++) { q = gen(rng); if (!used[q.key]) break; }
+    if (used[q.key]) for (i = 0; i < 50; i++) { q = gen(rng); if (q.key !== lastKey) break; }
+    used[q.key] = true; lastKey = q.key;
+    return q;
+  }
+  current = make();
+
+  return {
+    question: function () { return current; },
+    state: function () { return stage; },
+    submit: function (response) {
+      if (graded) return null;
+      var result = grade(current, response);
+      if (result === 'retype') return { result: result, event: null };
+      graded = true;
+      var r = applyResult(stage, result === 'correct');
+      stage = r.state;
+      return { result: result, event: r.event };
+    },
+    next: function () { current = make(); graded = false; }
+  };
+}
+
+/* ========== 5. 진행 저장 ========== */
+
+var STORAGE_KEY = 'sqrt-unit1-v1';
+
+function emptyProgress() { return { units: {}, test: null }; }
+
+function loadProgress(storage) {
+  try {
+    var raw = storage.getItem(STORAGE_KEY);
+    if (!raw) return emptyProgress();
+    var p = JSON.parse(raw);
+    if (!p || typeof p.units !== 'object' || p.units === null || Array.isArray(p.units)) return emptyProgress();
+    return { units: p.units, test: Array.isArray(p.test) ? p.test : null };
+  } catch (e) {
+    return emptyProgress();
+  }
+}
+
+function saveProgress(storage, progress) {
+  try { storage.setItem(STORAGE_KEY, JSON.stringify(progress)); } catch (e) { /* 저장 불가: 이번 접속 동안만 유지 */ }
+}
+
+function isDone(progress, unit, stage) {
+  var u = progress.units[unit];
+  return Boolean(u && u[stage]);
+}
+
+// ①은 항상 열림, ②는 ① 통과 뒤, ③은 ② 통과 뒤
+function isUnlocked(progress, unit, stage) {
+  return stage === 1 || isDone(progress, unit, stage - 1);
+}
+
+function isTestUnlocked(progress) {
+  return [1, 2, 3, 4].every(function (u) { return isDone(progress, u, 2); });
+}
