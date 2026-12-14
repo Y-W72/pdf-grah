@@ -183,6 +183,39 @@ ORACLE['u4-count-int'] = function (p) {
   var c = 0; for (var n = -20; n <= 20; n++) if (-Math.sqrt(p.a) < n && n < Math.sqrt(p.b)) c++;
   return String(c);
 };
+function sqN(n) { var r = Math.round(Math.sqrt(n)); return r * r === n; }
+var ZERO_NEG_TRUE = ['0의 제곱근은 0 하나이다.', '양수의 제곱근은 양수와 음수 두 개이다.'];
+ORACLE['u1-pick-noroot'] = function (p) { return idx(p.items, function (it) { return oRational({ p: it.p, q: it.q }); }); };
+ORACLE['u1-zero-neg'] = function (p) {
+  var n = Math.sqrt(p.a);
+  var truth = ZERO_NEG_TRUE.concat(['−' + p.a + '의 제곱근은 없다.', p.a + '의 제곱근은 ±' + n + '이다.']);
+  var k = idx(p.choices, function (t) { return truth.indexOf(t) >= 0; });
+  if (k.length !== 1) throw new Error('u1-zero-neg 참인 보기 ' + k.length + '개');
+  return k[0];
+};
+ORACLE['u1-pythag'] = function (p) { return '√' + (p.form === 'legs' ? p.a * p.a + p.b * p.b : p.a * p.a - p.b * p.b); };
+ORACLE['u2-min-natural'] = function (p) {
+  for (var x = 1; x <= p.a; x++) {
+    if (p.form === 'mul' && sqN(p.a * x)) return String(x);
+    if (p.form === 'div' && p.a % x === 0 && sqN(p.a / x)) return String(x);
+  }
+};
+ORACLE['u2-range-natural'] = function (p) {
+  var c = 0; for (var x = 1; x <= 100; x++) { var r = Math.sqrt(x); if (r < p.n && (p.m === 0 || r > p.m)) c++; }
+  return String(c);
+};
+ORACLE['u3-count-irr'] = function (p) { var c = 0; for (var n = 1; n <= p.N; n++) if (sqN(n) === (p.ask === 'rat')) c++; return String(c); };
+ORACLE['u3-length'] = function (p) {
+  var rat = p.form === 'square' ? sqN(p.k) : p.form === 'rect' ? sqN(p.a * p.a + p.b * p.b) : false;
+  return rat ? 0 : 1;
+};
+function itemVal(it) { return it.d !== undefined ? it.d : it.c + it.s * Math.sqrt(it.k); }
+ORACLE['u4-between'] = function (p) { return idx(p.items, function (it) { var v = itemVal(it); return p.m < v && v < p.n; }); };
+ORACLE['u4-extreme'] = function (p) {
+  var vals = p.items.map(itemVal), best = 0;
+  vals.forEach(function (v, i) { if (p.ask === 'max' ? v > vals[best] : v < vals[best]) best = i; });
+  return best;
+};
 function checkUnits(units) {
   units.forEach(function (unit) {
     [1, 2].forEach(function (stage) {
@@ -380,6 +413,30 @@ test('점검 기록: 새 형식과 예전 형식', function () {
   eq(loadProgress(st({ units: {}, test: { picks: [1], results: [false] }, hardLast: { 1: [0, 4, 8] } })).hardLast, { 1: [0, 4, 8] });
   eq(loadProgress(st({ units: {}, test: r })).test, r);
   eq(loadProgress(st({ units: {}, test: { picks: 'x' } })).test, null);
+});
+
+// ---------- 교과서 대조로 더한 기초 유형 ----------
+test('새 기초 유형 9개가 단계에 들어 있음', function () {
+  var types = {};
+  [1, 2, 3, 4].forEach(function (u) { [1, 2].forEach(function (s) { GENERATORS[u][s].forEach(function (g) { types[g(Math.random).type] = u + '-' + s; }); }); });
+  eq([types['u1-pick-noroot'], types['u1-zero-neg'], types['u1-pythag'], types['u2-min-natural'], types['u2-range-natural'],
+      types['u3-count-irr'], types['u3-length'], types['u4-between'], types['u4-extreme']],
+     ['1-1', '1-1', '1-2', '2-2', '2-2', '3-2', '3-1', '4-1', '4-2']);
+});
+test('경계값: 가장 작은 자연수, 무리수 개수', function () {
+  eq([squareFreePart(12), squareFreePart(18), squareFreePart(48), squareFreePart(72), squareFreePart(50)], [3, 2, 3, 2, 2]);
+  eq([countIrrational(16), countIrrational(10), countIrrational(1)], [12, 7, 0]);
+});
+test('새 유형: 보기 중복 없음, 고를 정답 있음', function () {
+  ['u1-pick-noroot', 'u1-zero-neg', 'u3-length', 'u4-between', 'u4-extreme'].forEach(function (t) {
+    var gen = null;
+    [1, 2, 3, 4].forEach(function (u) { [1, 2].forEach(function (s) { GENERATORS[u][s].forEach(function (g) { if (g(Math.random).type === t) gen = g; }); }); });
+    for (var i = 0; i < 500; i++) {
+      var q = gen(Math.random);
+      eq(new Set(q.choices).size, q.choices.length);
+      if (q.kind === 'multi' && (q.answer.length < 1 || q.answer.length > 3)) throw new Error(t + ' 정답 ' + q.answer.length + '개');
+    }
+  });
 });
 
 // ---------- 결과 표시 (항상 마지막) ----------

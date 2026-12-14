@@ -481,6 +481,197 @@ function genU4CountInt(rng) {
 GENERATORS[3] = { 1: [genU3PickIrr, genU3PickRat, genU3PickDec], 2: [genU3Classify, genU3Statements, genU3Table] };
 GENERATORS[4] = { 1: [genU4CmpIntRoot, genU4CmpNeg, genU4NumberLine], 2: [genU4CmpShift, genU4CmpBoth, genU4CountInt] };
 
+/* ---------- 교과서 대조로 더한 기초 유형 ---------- */
+// a = s × k² 에서 s (제곱 인수를 뺀 나머지). √(a·x), √(a/x) 가 자연수가 되는 가장 작은 x
+function squareFreePart(a) {
+  var s = 1;
+  for (var p = 2; a > 1; p++) { var e = 0; while (a % p === 0) { a /= p; e++; } if (e % 2) s *= p; }
+  return s;
+}
+// 1부터 N까지 √n 이 무리수인 n 의 개수
+function countIrrational(N) { return N - Math.floor(Math.sqrt(N) + 1e-9); }
+function signText(v) { return v < 0 ? '−' : ''; }
+
+function genU1PickNoRoot(rng) {
+  var items, nYes = randInt(rng, 1, 3);
+  do {
+    items = [];
+    for (var i = 0; i < 5; i++) {
+      var yes = i < nYes, p, q = 1, inner;
+      if (rng() < 0.7) { p = yes ? Math.pow(randInt(rng, 2, 12), 2) : nonSquare(rng, 2, 50); inner = String(p); }
+      else {
+        var a, b;
+        do { a = randInt(rng, 1, 7); b = randInt(rng, 2, 9); } while (a === b || gcd(a, b) !== 1 || (!yes && isSquare(a) && isSquare(b)));
+        p = yes ? a * a : a; q = yes ? b * b : b; inner = '{' + p + '/' + q + '}';
+      }
+      var sign = rng() < 0.3 ? -1 : 1;
+      items.push({ p: p, q: q, sign: sign, yes: yes, text: signText(sign) + rootOf(inner) });
+    }
+    items = shuffle(rng, items);
+  } while (!distinctTexts(items));
+  var answer = []; items.forEach(function (it, i) { if (it.yes) answer.push(i); });
+  return make('u1-pick-noroot', { items: items.map(function (it) { return { p: it.p, q: it.q, sign: it.sign }; }) }, {
+    prompt: '다음 중 근호를 사용하지 않고 나타낼 수 있는 수를 모두 고르시오.', kind: 'multi',
+    choices: items.map(function (it) { return it.text; }), answer: answer,
+    hint: '근호 안의 수가 어떤 수의 제곱이면 근호를 없앨 수 있어요. 예: √49 = 7, √({4/9}) = {2/3}',
+    solution: items.map(function (it) {
+      if (!it.yes) return it.text + ' → 근호를 없앨 수 없음';
+      var r = it.q === 1 ? String(Math.sqrt(it.p)) : fracText(Math.sqrt(it.p), Math.sqrt(it.q));
+      return it.text + ' = ' + signText(it.sign) + r;
+    }).join('\n')
+  });
+}
+
+function genU1ZeroNeg(rng) {
+  var n = randInt(rng, 2, 9), a = n * n;
+  var truths = ['0의 제곱근은 0 하나이다.', '양수의 제곱근은 양수와 음수 두 개이다.', '−' + a + '의 제곱근은 없다.', a + '의 제곱근은 ±' + n + '이다.'];
+  var falses = ['0의 제곱근은 없다.', '−' + a + '의 제곱근은 ±' + n + '이다.', a + '의 제곱근은 ' + n + ' 하나이다.', '음수의 제곱근은 음수이다.', '−' + a + '의 제곱근은 −' + n + '이다.'];
+  var right = pick(rng, truths), choices = shuffle(rng, [right].concat(shuffle(rng, falses).slice(0, 3)));
+  return make('u1-zero-neg', { a: a, choices: choices }, {
+    keyParams: { a: a, right: right },
+    prompt: '다음 중 옳은 것은?', kind: 'choice', choices: choices, answer: choices.indexOf(right),
+    hint: '0을 제곱하면 0, 양수나 음수를 제곱하면 항상 양수예요.',
+    solution: '0의 제곱근은 0 하나, 양수의 제곱근은 두 개(절댓값이 같음), 제곱해서 음수가 되는 수는 없으므로 음수의 제곱근은 없어요.\n옳은 것: ' + right
+  });
+}
+
+function genU1Pythag(rng) {
+  var form = rng() < 0.5 ? 'legs' : 'hyp', a, b, N;
+  do {
+    if (form === 'legs') { a = randInt(rng, 1, 9); b = randInt(rng, 1, 9); N = a * a + b * b; }
+    else { a = randInt(rng, 3, 10); b = randInt(rng, 1, a - 1); N = a * a - b * b; }
+  } while (isSquare(N));
+  var prompt = form === 'legs'
+    ? '직각삼각형에서 직각을 낀 두 변의 길이가 각각 ' + a + ', ' + b + '일 때, 빗변의 길이를 근호를 사용하여 나타내시오.'
+    : '직각삼각형에서 빗변의 길이가 ' + a + ', 다른 한 변의 길이가 ' + b + '일 때, 나머지 한 변의 길이를 근호를 사용하여 나타내시오.';
+  return make('u1-pythag', { form: form, a: a, b: b }, {
+    prompt: prompt, kind: 'input', answer: '√' + N,
+    hint: '피타고라스 정리: (빗변)² = (직각을 낀 한 변)² + (다른 한 변)²',
+    solution: form === 'legs'
+      ? '(빗변)² = ' + a + '² + ' + b + '² = ' + N + ' 이고 길이는 양수이므로 √' + N
+      : '(나머지 변)² = ' + a + '² − ' + b + '² = ' + N + ' 이고 길이는 양수이므로 √' + N
+  });
+}
+
+function genU2MinNatural(rng) {
+  var a, form = rng() < 0.6 ? 'mul' : 'div';
+  do { a = randInt(rng, 8, 200); } while (isSquare(a) || squareFreePart(a) === a || squareFreePart(a) > 30);
+  var x = squareFreePart(a), k = Math.sqrt(a * (form === 'mul' ? x : 1 / x));
+  var expr = form === 'mul' ? '√(' + a + 'x)' : '√({' + a + '/x})';
+  return make('u2-min-natural', { form: form, a: a }, {
+    prompt: expr + '가 자연수가 되도록 하는 가장 작은 자연수 x의 값을 구하시오.', kind: 'input', answer: String(x), noRoot: true,
+    hint: a + '를 소인수분해해 보세요. 근호 안이 (자연수)² 이 되려면 모든 소인수의 지수가 짝수여야 해요.',
+    solution: a + ' = ' + (a / x) + ' × ' + x + ' 이고 ' + (a / x) + ' = ' + Math.sqrt(a / x) + '² 이므로 x = ' + x + '\n' +
+      (form === 'mul' ? '√(' + a + ' × ' + x + ') = √' + a * x + ' = ' + k : '√({' + a + '/' + x + '}) = √' + a / x + ' = ' + k)
+  });
+}
+
+function genU2RangeNatural(rng) {
+  var n = randInt(rng, 3, 7), m = rng() < 0.5 ? 0 : randInt(rng, 1, n - 1);
+  var count = n * n - m * m - 1;
+  var cond = m === 0 ? '√x < ' + n : m + ' < √x < ' + n;
+  return make('u2-range-natural', { n: n, m: m }, {
+    prompt: cond + ' 을 만족시키는 자연수 x의 개수를 구하시오.', kind: 'input', answer: String(count), noRoot: true,
+    hint: '각 변을 제곱해 보세요. ' + n + ' = √' + n * n + (m ? ', ' + m + ' = √' + m * m : '') + ' 예요.',
+    solution: (m === 0 ? 'x < ' + n * n + ' 이므로 x = 1, 2, …, ' + (n * n - 1) : m * m + ' < x < ' + n * n + ' 이므로 x = ' + (m * m + 1) + ', …, ' + (n * n - 1)) + ' → ' + count + '개'
+  });
+}
+
+function genU3CountIrr(rng) {
+  var N = randInt(rng, 10, 60), ask = rng() < 0.7 ? 'irr' : 'rat';
+  var rat = Math.floor(Math.sqrt(N) + 1e-9), ans = ask === 'irr' ? countIrrational(N) : rat;
+  var squares = []; for (var i = 1; i <= rat; i++) squares.push(i * i);
+  return make('u3-count-irr', { N: N, ask: ask }, {
+    prompt: '1부터 ' + N + '까지의 자연수 n 중에서 √n이 ' + (ask === 'irr' ? '무리수' : '유리수') + '인 것의 개수를 구하시오.',
+    kind: 'input', answer: String(ans), noRoot: true,
+    hint: '√n 이 유리수가 되는 것은 n 이 제곱수(1, 4, 9, …)일 때뿐이에요.',
+    solution: '제곱수는 ' + squares.join(', ') + ' → ' + rat + '개' + (ask === 'irr' ? '\n무리수인 것은 ' + N + ' − ' + rat + ' = ' + ans + '개' : '')
+  });
+}
+
+function genU3Length(rng) {
+  var form = pick(rng, ['square', 'square', 'circle', 'rect']), k = 0, a = 0, b = 0, text, rat, sol;
+  if (form === 'square') {
+    k = rng() < 0.5 ? Math.pow(randInt(rng, 2, 12), 2) : nonSquare(rng, 2, 60); rat = isSquare(k);
+    text = '넓이가 ' + k + '인 정사각형의 한 변의 길이';
+    sol = '한 변의 길이는 √' + k + (rat ? ' = ' + Math.sqrt(k) + ' → 유리수' : ' → ' + k + '는 제곱수가 아니므로 무리수');
+  } else if (form === 'circle') {
+    k = randInt(rng, 1, 10); rat = false;
+    text = '지름의 길이가 ' + k + '인 원의 둘레의 길이';
+    sol = '둘레의 길이는 ' + (k === 1 ? '' : k) + 'π → π 는 무리수이므로 무리수';
+  } else {
+    var pairs = [[3, 4], [6, 8], [5, 12], [1, 1], [1, 2], [2, 3], [1, 3], [2, 5]];
+    var pr = pick(rng, pairs); a = pr[0]; b = pr[1]; rat = isSquare(a * a + b * b);
+    text = '가로가 ' + a + ', 세로가 ' + b + '인 직사각형의 대각선의 길이';
+    sol = '(대각선)² = ' + a + '² + ' + b + '² = ' + (a * a + b * b) + ' 이므로 대각선은 √' + (a * a + b * b) +
+      (rat ? ' = ' + Math.sqrt(a * a + b * b) + ' → 유리수' : ' → 무리수');
+  }
+  return make('u3-length', { form: form, k: k, a: a, b: b }, {
+    prompt: '다음 길이는 유리수인가, 무리수인가?\n' + text, kind: 'choice', choices: ['유리수', '무리수'], answer: rat ? 0 : 1,
+    hint: '길이를 근호나 π 를 써서 나타낸 뒤, 근호를 없앨 수 있는지 확인하세요.', solution: sol
+  });
+}
+
+function numText(it) {
+  if (it.d !== undefined) return fmt(it.d);
+  var r = '√' + it.k;
+  if (it.c === 0) return (it.s < 0 ? '−' : '') + r;
+  return it.c + (it.s < 0 ? ' − ' : ' + ') + r;
+}
+function numVal(it) { return it.d !== undefined ? it.d : it.c + it.s * Math.sqrt(it.k); }
+// 어림값 설명: 근호가 있는 수만 ≈ 를 붙입니다.
+function approxText(it, text) { return it.k > 1 && it.s !== 0 && it.d === undefined ? text + ' ≈ ' + fmt(Math.round(numVal(it) * 100) / 100) : text; }
+function randNum(rng, lo, hi) {
+  var t = rng();
+  if (t < 0.25) return { d: randInt(rng, lo * 10, hi * 10) / 10 + (rng() < 0.5 ? 0.05 : 0) };
+  if (t < 0.7) { var s = rng() < 0.3 ? -1 : 1; return { c: 0, s: s, k: nonSquare(rng, 2, 40) }; }
+  return { c: randInt(rng, 1, 3), s: rng() < 0.5 ? -1 : 1, k: nonSquare(rng, 2, 10) };
+}
+
+function genU4Between(rng) {
+  var m = randInt(rng, -2, 3), n = m + randInt(rng, 2, 3), items, answer;
+  do {
+    items = [];
+    for (var i = 0; i < 5; i++) items.push(randNum(rng, m - 2, n + 2));
+    answer = [];
+    var ok = items.every(function (it) { var v = numVal(it); return Math.abs(v - m) > 0.05 && Math.abs(v - n) > 0.05; });
+    items.forEach(function (it, i) { var v = numVal(it); if (m < v && v < n) answer.push(i); });
+    var texts = items.map(numText);
+  } while (!ok || answer.length < 1 || answer.length > 3 || new Set(texts).size < 5);
+  return make('u4-between', { m: m, n: n, items: items }, {
+    prompt: '다음 중 ' + fmt(m) + '보다 크고 ' + fmt(n) + '보다 작은 수를 모두 고르시오.', kind: 'multi',
+    choices: items.map(numText), answer: answer,
+    hint: '근호가 있는 수는 어림해 보세요. 예: 2 < √5 < 3 (4 < 5 < 9 이므로)',
+    solution: items.map(function (it) { var v = numVal(it); return approxText(it, numText(it)) + (m < v && v < n ? ' → 사이에 있음' : ''); }).join('\n')
+  });
+}
+
+function genU4Extreme(rng) {
+  var ask = rng() < 0.5 ? 'max' : 'min', items, vals;
+  do {
+    items = [];
+    for (var i = 0; i < 4; i++) items.push(rng() < 0.2 ? { c: randInt(rng, 1, 5), s: 0, k: 1 } : randNum(rng, 0, 5));
+    vals = items.map(numVal);
+    var sorted = vals.slice().sort(function (x, y) { return x - y; });
+    var gapOk = sorted.every(function (v, i) { return i === 0 || v - sorted[i - 1] > 0.05; });
+    var texts = items.map(function (it) { return it.s === 0 ? String(it.c) : numText(it); });
+  } while (!gapOk || new Set(texts).size < 4);
+  var best = 0; vals.forEach(function (v, i) { if (ask === 'max' ? v > vals[best] : v < vals[best]) best = i; });
+  return make('u4-extreme', { ask: ask, items: items }, {
+    prompt: '다음 수 중에서 가장 ' + (ask === 'max' ? '큰' : '작은') + ' 수는?', kind: 'choice', choices: texts, answer: best,
+    hint: '음수와 양수를 먼저 나누고, 근호가 있는 수는 어림해서 비교하세요.',
+    solution: items.map(function (it, i) { return approxText(it, texts[i]); }).join(', ') + '\n가장 ' + (ask === 'max' ? '큰' : '작은') + ' 수는 ' + texts[best]
+  });
+}
+
+GENERATORS[1][1].push(genU1PickNoRoot, genU1ZeroNeg);
+GENERATORS[1][2].push(genU1Pythag);
+GENERATORS[2][2].push(genU2MinNatural, genU2RangeNatural);
+GENERATORS[3][1].push(genU3Length);
+GENERATORS[3][2].push(genU3CountIrr);
+GENERATORS[4][1].push(genU4Between);
+GENERATORS[4][2].push(genU4Extreme);
+
 /* ③ 고난도·점검 문제·개념 카드·읽기 자료는 content.js 에 있습니다. */
 
 /* ---------- 지오지브라 안내 ---------- */
