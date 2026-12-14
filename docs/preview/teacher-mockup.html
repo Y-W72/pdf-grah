@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>교사용 화면 미리보기</title>
+<style>
+  body{margin:0;padding:20px;background:#eef1f5;font-family:"Malgun Gothic",sans-serif;color:#1f2933;font-size:14px}
+  h1{font-size:18px}
+  .wrap{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+  .screen{width:360px;background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px #0002}
+  .label{font-size:12px;color:#667;margin:0 0 6px}
+  .in{border:1px solid #c9d2de;border-radius:8px;padding:8px 10px;margin:4px 0 10px;background:#fff}
+  .btn{background:#2f6fed;color:#fff;border-radius:8px;text-align:center;padding:10px;margin-top:8px}
+  .ghost{border:1px solid #c9d2de;border-radius:8px;text-align:center;padding:8px;margin-top:8px}
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}
+  .tab{border:1px solid #d5dbe3;border-radius:20px;padding:4px 10px;font-size:12px}
+  .on{background:#2f6fed;color:#fff;border-color:#2f6fed}
+  .item{border:1px solid #d5dbe3;border-radius:10px;padding:10px;margin-top:8px}
+  .edit{color:#2f6fed;float:right}
+  .note{background:#fff6d6;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12px}
+  .preview{background:#e8f0ff;border-radius:8px;padding:10px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>교사용 화면 미리보기 — 모양만 보는 것이며 눌러도 작동하지 않습니다</h1>
+<div class="wrap">
+  <div>
+    <p class="label">① 로그인</p>
+    <div class="screen">
+      <b>교사용</b>
+      <p>GitHub 토큰</p><div class="in">••••••••••••••••</div>
+      <div>☐ 이 컴퓨터에 기억 (교실 공용 PC에서는 끄세요)</div>
+      <div class="btn">로그인</div>
+      <div class="note">처음이신가요? 토큰 만드는 방법<br>1. GitHub → Settings → Developer settings<br>2. Fine-grained tokens → Generate<br>3. 저장소는 pdf-grah만, Contents: Read and write</div>
+    </div>
+  </div>
+  <div>
+    <p class="label">② 전체 보기</p>
+    <div class="screen">
+      <b>교사용</b> <span class="edit">로그아웃</span>
+      <div class="tabs"><span class="tab on">고난도</span><span class="tab">중단원 점검</span><span class="tab">개념 카드</span><span class="tab">읽기 자료</span><span class="tab">자동 문제 보기</span></div>
+      <div class="item"><span class="edit">고치기</span><b>1-1</b> 정사각형 A의 넓이는 9 cm²이다. …<br>정답: <b>√20</b><br><small>풀이: A의 한 변 3 cm → …</small></div>
+      <div class="item"><span class="edit">고치기</span><b>1-2</b> √81의 음의 제곱근을 a, …<br>정답: <b>2</b><br><small>풀이: √81 = 9 의 음의 제곱근 …</small></div>
+    </div>
+  </div>
+  <div>
+    <p class="label">③ 고치기</p>
+    <div class="screen">
+      <b>고난도 1-2</b>
+      <p>문제</p><div class="in">√81의 음의 제곱근을 a, (−5)²의 양의 제곱근을 b라고 할 때, a + b의 값을 구하시오.</div>
+      <div class="tabs"><span class="tab">√( )</span><span class="tab">{분/모}</span><span class="tab">²</span><span class="tab">±</span><span class="tab">−</span></div>
+      <p>답 방식</p><div class="in">직접 입력 ▾</div>
+      <p>정답</p><div class="in">2</div>
+      <p>도움말</p><div class="in">√81은 81이 아니에요. …</div>
+      <p>풀이</p><div class="in">√81 = 9 의 음의 제곱근 a = −3, …</div>
+      <p>학생에게 보이는 모습</p><div class="preview">√81의 음의 제곱근을 a, … 구하시오.</div>
+      <div class="btn">저장</div><div class="ghost">취소</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
