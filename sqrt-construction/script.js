@@ -112,6 +112,30 @@ function goalButtons(box, list, state, onPick) {
     box.appendChild(b);
   });
 }
+/* 컴퍼스: 바늘 (nx,ny), 연필 (px,py) 화면 좌표 */
+function compass(g, nx, ny, px, py) {
+  function leg(ax, ay, bx, by, w, col) {
+    el('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: col, 'stroke-width': w, 'stroke-linecap': 'round' }, g);
+  }
+  var dx = px - nx, dy = py - ny, d = Math.max(Math.hypot(dx, dy), 20);
+  var L = d * 0.62 + 14, hh = Math.sqrt(Math.max(L * L - d * d / 4, 4));
+  var ux = -dy / d, uy = dx / d;
+  if (uy > 0) { ux = -ux; uy = -uy; }
+  var hx = (nx + px) / 2 + ux * hh * 0.9, hy = (ny + py) / 2 + uy * hh * 0.9;
+  leg(nx, ny, hx, hy, 7, '#8a8f98'); leg(px, py, hx, hy, 7, '#8a8f98');
+  var vx = hx - px, vy = hy - py, vl = Math.hypot(vx, vy);
+  leg(px + vx / vl * 3, py + vy / vl * 3, px + vx / vl * 26, py + vy / vl * 26, 9, '#f2b632');
+  var wx = hx - nx, wy = hy - ny, wl = Math.hypot(wx, wy);
+  leg(nx, ny, nx + wx / wl * 10, ny + wy / wl * 10, 2, '#333');
+  el('circle', { cx: hx, cy: hy, r: 8, fill: '#6b7078' }, g);
+  leg(hx, hy, hx + ux * 14, hy + uy * 14, 6, '#555');
+}
+function sideMark(g, x, y, txt, col) {
+  el('rect', { x: x - 11, y: y - 12, width: 22, height: 22, rx: 4, fill: '#fff', 'fill-opacity': 0.85 }, g);
+  var t = el('text', { x: x, y: y + 5, 'text-anchor': 'middle', 'font-size': 17, 'font-family': 'serif',
+    fill: col, 'font-weight': 'bold' }, g);
+  t.textContent = txt;
+}
 renderTexIn(document);
 
 /* ───────── 탭 전환 ───────── */
@@ -488,7 +512,7 @@ s41Render(1); s41UI();
 
 /* ═════════════ 4-2 탐구 ═════════════ */
 var G42 = { x0: 222, y0: 470, u: 32, min: -6, max: 16 };
-var s42 = { goal: 3, got: {}, p: null, q: null, dropped: false, pairs: [], msg: '', a1: '', a2: '' };
+var s42 = { goal: 3, got: {}, p: null, q: null, circP: 1, dropped: false, pairs: [], msg: '', a1: '', a2: '' };
 var G42_GOALS = [3, 6, 7, 11, 12, 14, 15];
 var s42Anim = Animator();
 var s42Svg = $('s42-svg'), s42Static = el('g', {}, s42Svg), s42Dyn = el('g', {}, s42Svg);
@@ -501,59 +525,79 @@ function s42Render(p) {
   s42.pairs.forEach(function (pr2) {
     el('circle', { cx: s42X(Math.sqrt(pr2.n)), cy: G42.y0, r: 4, class: 'pt-irr' }, g);
   });
-  var P = s42.p, Q = s42.q;
+  var P = s42.p, Q = s42.q, both = P !== null && Q !== null;
+  var cp = s42.circP;
+  if (both) {
+    var h = Math.sqrt(P * Q), hy = G42.y0 - h * G42.u, r = (P + Q) / 2 * G42.u;
+    var cxu = (Q - P) / 2, cpx = s42X(cxu);
+    if (cp >= 1) {
+      el('polygon', { points: s42X(-P) + ',' + G42.y0 + ' ' + G42.x0 + ',' + G42.y0 + ' ' + G42.x0 + ',' + hy, fill: '#dce9fb' }, g);
+      el('polygon', { points: G42.x0 + ',' + G42.y0 + ' ' + s42X(Q) + ',' + G42.y0 + ' ' + G42.x0 + ',' + hy, fill: '#fdebd3' }, g);
+    }
+    var cpts = arcPoints(cpx, G42.y0, r, 0, Math.PI, cp);
+    el('path', { d: 'M' + cpts.map(function (q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }).join(' L'),
+      fill: 'none', stroke: '#1d62d6', 'stroke-width': 2.5 }, g);
+    if (cp >= 1) {
+      el('line', { x1: s42X(-P), y1: G42.y0, x2: G42.x0, y2: hy, stroke: '#1d62d6', 'stroke-width': 1.5 }, g);
+      el('line', { x1: s42X(Q), y1: G42.y0, x2: G42.x0, y2: hy, stroke: '#1d62d6', 'stroke-width': 1.5 }, g);
+      el('line', { x1: G42.x0, y1: G42.y0, x2: G42.x0, y2: hy, stroke: '#1a8a3a', 'stroke-width': 4 }, g);
+      sideMark(g, s42X(-P / 2), G42.y0 - 16, String(P), '#1d62d6');
+      sideMark(g, G42.x0 + 14, (G42.y0 + hy) / 2, 'h', '#1a8a3a');
+      sideMark(g, s42X(Q / 2), G42.y0 - 16, String(Q), '#e08a1e');
+      el('circle', { cx: G42.x0, cy: hy, r: 6, fill: '#1a8a3a' }, g);
+      nmLabel(g, G42.x0 - 14, hy - 6, 'H', '#1a8a3a');
+    }
+    if (cp < 1) {
+      var e = cpts[cpts.length - 1];
+      compass(g, cpx, G42.y0, e[0], e[1]);
+    }
+  }
   if (P !== null) {
     el('circle', { cx: s42X(-P), cy: G42.y0, r: 6, class: 'pt-a' }, g);
-    nmLabel(g, s42X(-P), G42.y0 - 14, 'A', '#d33');
+    nmLabel(g, s42X(-P) - 12, G42.y0 - 10, 'A', '#d33');
   }
   if (Q !== null) {
-    el('circle', { cx: s42X(Q), cy: G42.y0, r: 6, class: 'pt-b' }, g);
-    nmLabel(g, s42X(Q), G42.y0 - 14, 'B', '#1d62d6');
+    el('circle', { cx: s42X(Q), cy: G42.y0, r: 6, class: 'pt-a' }, g);
+    nmLabel(g, s42X(Q) + 14, G42.y0 - 10, 'B', '#d33');
   }
-  if (P !== null && Q !== null) {
-    var r = (P + Q) / 2 * G42.u;
-    el('path', { d: 'M' + s42X(-P) + ',' + G42.y0 + ' A' + r + ',' + r + ' 0 0 1 ' + s42X(Q) + ',' + G42.y0, class: 'diag', 'stroke-width': 2 }, g);
-    var h = Math.sqrt(P * Q), hy = G42.y0 - h * G42.u;
-    el('line', { x1: s42X(-P), y1: G42.y0, x2: G42.x0, y2: hy, class: 'dash' }, g);
-    el('line', { x1: s42X(Q), y1: G42.y0, x2: G42.x0, y2: hy, class: 'dash' }, g);
-    el('line', { x1: G42.x0, y1: G42.y0, x2: G42.x0, y2: hy, class: 'diag' }, g);
-    el('circle', { cx: G42.x0, cy: hy, r: 5.5, class: 'pt-b' }, g);
-    nmLabel(g, G42.x0 + 14, hy - 8, 'H', '#1d62d6');
-    if (s42.dropped) {
-      var pb = drawArc(g, arcPoints(G42.x0, G42.y0, h * G42.u, Math.PI / 2, 0, p));
-      el('circle', { cx: pb[0], cy: pb[1], r: 4.5, fill: '#f19a1e' }, g);
-      if (p >= 1) {
-        el('circle', { cx: pb[0], cy: G42.y0, r: 6, class: 'pt-irr' }, g);
-        mlabel(g, pb[0], G42.y0 + 50, sqTex(P * Q), 'o', 90);
-      }
+  if (both && cp >= 1 && s42.dropped) {
+    var hh2 = Math.sqrt(P * Q);
+    var pb = drawArc(g, arcPoints(G42.x0, G42.y0, hh2 * G42.u, Math.PI / 2, 0, p));
+    el('circle', { cx: pb[0], cy: pb[1], r: 4.5, fill: '#f19a1e' }, g);
+    if (p >= 1) {
+      el('circle', { cx: pb[0], cy: G42.y0, r: 6, class: 'pt-irr' }, g);
+      mlabel(g, pb[0], G42.y0 + 50, sqTex(P * Q), 'o', 90);
+    } else {
+      compass(g, G42.x0, G42.y0, pb[0], pb[1]);
     }
   }
 }
 function s42UI() {
-  var both = s42.p !== null && s42.q !== null;
-  setSteps($('s42-steps'), s42.dropped ? -1 : (both ? 2 : 0), s42.dropped ? 3 : (both ? 2 : 0));
-  if (both) $('s42-steps').children[1].className = 'done';
-  $('s42-drop').disabled = !(both && !s42.dropped && !s42Anim.busy());
+  var both = s42.p !== null && s42.q !== null, ready = both && s42.circP >= 1;
+  setSteps($('s42-steps'), s42.dropped ? -1 : (ready ? 2 : (both ? 1 : 0)), s42.dropped ? 3 : (ready ? 2 : (both ? 1 : 0)));
+  $('s42-drop').disabled = !(ready && !s42.dropped && !s42Anim.busy());
   var box = $('s42-box');
-  if (both) {
+  if (ready) {
     var n = s42.p * s42.q;
     box.hidden = false;
-    box.innerHTML = '지름 AB 위의 H에서 ∠AHB = 90°이므로<br>' +
+    box.className = 'box blue';
+    box.innerHTML = tx('\\angle AHB = 90^\\circ') + ' (지름에 대한 원주각)이므로<br>' +
       tx('\\triangle AOH \\backsim \\triangle HOB') + '<br>' +
-      tx(s42.p + ' : OH = OH : ' + s42.q) + '<br>' +
-      tx('OH^2 = ' + s42.p + '\\times' + s42.q + ' = ' + n + '\\;\\Rightarrow\\; OH = ' + sqTex(n));
+      tx(s42.p + ' : h = h : ' + s42.q) + '<br>' +
+      tx('h^2 = ' + s42.p + '\\times' + s42.q + ' = ' + n + ',\\quad h = ' + sqTex(n)) +
+      '<div class="note">h는 원의 중심이 아니라 원점 O에서 잰 높이입니다.</div>';
   } else { box.hidden = true; }
   goalButtons($('s42-goals'), G42_GOALS, s42, function (n) { s42.goal = n; s42UI(); });
   renderTexIn($('s42-goals'));
   var list = $('s42-pairs');
   list.innerHTML = s42.pairs.length ? s42.pairs.map(function (x) {
-    return '<span>' + tx(sqTex(x.n) + ':\\;(' + (-x.p) + ',0),\\,(' + x.q + ',0)') + '</span>';
+    return '<span>' + tx('(' + (-x.p) + ',0),(' + x.q + ',0)\\ \\to\\ ' + sqTex(x.n)) + '</span>';
   }).join('') : '<span class="none">아직 없음</span>';
   showMsg($('s42-msg'), s42.msg, s42.msgCls);
   renderTexIn($('s42-msg'));
 }
 function s42Reset() {
-  s42.p = null; s42.q = null; s42.dropped = false; s42.msg = '';
+  s42.p = null; s42.q = null; s42.dropped = false; s42.msg = ''; s42.circP = 1;
   s42Anim.run(1, function () {}, null);
   s42Render(1); s42UI();
 }
@@ -564,14 +608,17 @@ s42Svg.addEventListener('click', function (e) {
   if (Math.abs(uy) > 0.8 || Math.abs(ux - xi) > 0.45 || xi === 0 || xi < G42.min || xi > G42.max) return;
   if (s42.dropped) { s42.dropped = false; s42.msg = ''; }
   if (xi < 0) s42.p = -xi; else s42.q = xi;
-  s42Render(1); s42UI();
+  if (s42.p !== null && s42.q !== null) {
+    s42.circP = 0; s42Render(1); s42UI();
+    s42Anim.run(1100, function (q) { s42.circP = q; s42Render(1); }, s42UI);
+  } else { s42Render(1); s42UI(); }
 });
 $('s42-reset').onclick = s42Reset;
 $('s42-drop').onclick = function () {
   var n = s42.p * s42.q;
   s42.dropped = true; s42UI();
   s42Anim.run(1000, function (p) { s42Render(p); }, function () {
-    var html = '<span class="tex" data-tex="OH=\\sqrt{' + s42.p + '\\times' + s42.q + '}=' + sqTex(n) + '"></span> ';
+    var html = '<span class="tex" data-tex="h=\\sqrt{' + s42.p + '\\times' + s42.q + '}=' + sqTex(n) + '"></span> ';
     if (n === s42.goal) {
       html += '<br>목표 <span class="tex" data-tex="' + sqTex(n) + '"></span>을(를) 나타냈어요!';
       s42.msgCls = 'good';

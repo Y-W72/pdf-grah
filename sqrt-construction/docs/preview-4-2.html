@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>4-2 미리보기 (실제 앱 아님)</title>
+<link rel="stylesheet" href="../vendor/katex/katex.min.css">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .box.blue { background: #e8f0fc; border-color: #c9d9f5; color: #1d4fb0; }
+  .box.blue .note { color: #666; font-size: 13px; line-height: 1.5; }
+  .banner { background: #fff8e1; padding: 8px 18px; font-size: 14px; border-bottom: 1px solid #eee; }
+  .tri-a { fill: #dce9fb; } .tri-b { fill: #fdebd3; }
+  .h-line { stroke: #1a8a3a; stroke-width: 4; }
+</style>
+</head>
+<body>
+<div class="banner">미리보기입니다. 4-2 탐구에서 두 점 A(−1,0), B(3,0)을 골라 「수직선에 내리기」를 누른 도중(컴퍼스가 호를 그리는 중) 모습입니다. 아직 실제 앱에는 반영하지 않았습니다.</div>
+<main class="stage">
+  <div class="canvas"><svg id="svg" viewBox="0 0 780 545"></svg></div>
+  <aside class="side">
+    <div class="sub">4-2 · 닮음을 이용해 나타내기</div>
+    <p>수직선 위의 두 점 <span class="tex" data-tex="A(-p,0)"></span>, <span class="tex" data-tex="B(q,0)"></span>을 지름의 양 끝으로 하는 원을 그리면, 원이 y축과 만나는 점 H의 높이(원점 O에서 잰 길이)는 <span class="tex" data-tex="\sqrt{pq}"></span>입니다.</p>
+    <div class="sub">목표</div>
+    <div class="goals"><button class="sel got"><span class="tex" data-tex="\sqrt{3}"></span></button><button><span class="tex" data-tex="\sqrt{6}"></span></button><button><span class="tex" data-tex="\sqrt{7}"></span></button></div>
+    <ol class="steps"><li class="done">① 음수 쪽 점과 양수 쪽 점을 하나씩 클릭</li><li class="done">② 닮음으로 높이 구하기</li><li class="on">③ 수직선에 내리기</li></ol>
+    <div class="box blue">
+      <span class="tex" data-tex="\angle AHB = 90^\circ"></span> (지름에 대한 원주각)이므로<br>
+      <span class="tex" data-tex="\triangle AOH \backsim \triangle HOB"></span><br>
+      <span class="tex" data-tex="1 : h = h : 3"></span><br>
+      <span class="tex" data-tex="h^2 = 1\times 3 = 3,\quad h=\sqrt{3}"></span>
+      <div class="note">h는 원의 중심이 아니라 원점 O에서 잰 높이입니다.</div>
+    </div>
+    <div class="row"><button class="btn">다시 고르기</button><button class="btn primary">수직선에 내리기</button></div>
+    <div class="sub">성공한 두 점</div>
+    <div class="chips"><span><span class="tex" data-tex="(-1,0),(3,0)\ \to\ \sqrt{3}"></span></span></div>
+  </aside>
+</main>
+<script src="../vendor/katex/katex.min.js"></script>
+<script>
+var NS='http://www.w3.org/2000/svg', svg=document.getElementById('svg');
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;}
+var x0=222,y0=470,u=32;
+function X(v){return x0+v*u;} function Y(v){return y0-v*u;}
+function lab(x,y,txt,col,cls){var t=el('text',{x:x,y:y,class:cls||'nm',fill:col,'text-anchor':'middle'});t.textContent=txt;}
+// 축
+for(var i=-6;i<=16;i++){el('line',{x1:X(i),y1:y0-5,x2:X(i),y2:y0+5,class:'tick'});var t=el('text',{x:X(i),y:y0+24,class:'tlab','text-anchor':'middle'});t.textContent=i<0?'\u2212'+(-i):i;}
+el('line',{x1:X(-6.6),y1:y0,x2:X(16.7),y2:y0,class:'axis','marker-end':'url(#arrow)'});
+// y축
+el('line',{x1:x0,y1:y0,x2:x0,y2:30,class:'axis','marker-end':'url(#arrow)'});
+lab(x0-14,40,'y','#333');
+var P=1,Q=3,h=Math.sqrt(P*Q);
+// 닮은 두 삼각형 (색칠)
+el('polygon',{points:X(-P)+','+Y(0)+' '+X(0)+','+Y(0)+' '+X(0)+','+Y(h),class:'tri-a'});
+el('polygon',{points:X(0)+','+Y(0)+' '+X(Q)+','+Y(0)+' '+X(0)+','+Y(h),class:'tri-b'});
+// 원(위쪽 반원)
+var r=(P+Q)/2*u;
+el('path',{d:'M'+X(-P)+','+y0+' A'+r+','+r+' 0 0 1 '+X(Q)+','+y0,fill:'none',stroke:'#1d62d6','stroke-width':2.5});
+// AH, HB
+el('line',{x1:X(-P),y1:Y(0),x2:X(0),y2:Y(h),stroke:'#1d62d6','stroke-width':1.5});
+el('line',{x1:X(Q),y1:Y(0),x2:X(0),y2:Y(h),stroke:'#1d62d6','stroke-width':1.5});
+// 높이 h (초록 굵은 선)
+el('line',{x1:X(0),y1:Y(0),x2:X(0),y2:Y(h),class:'h-line'});
+// 변 길이 표시: p, h, q
+function mark(x,y,txt,col){var g=el('g',{});el('rect',{x:x-11,y:y-12,width:22,height:22,rx:4,fill:'#fff','fill-opacity':.85},g);var t=el('text',{x:x,y:y+5,'text-anchor':'middle','font-size':17,'font-family':'serif',fill:col,'font-weight':'bold'},g);t.textContent=txt;}
+mark(X(-P/2),Y(0)-16,'1','#1d62d6');
+mark(X(0)+14,Y(h/2),'h','#1a8a3a');
+mark(X(Q/2),Y(0)-16,'3','#e08a1e');
+// 점
+el('circle',{cx:X(0),cy:Y(h),r:6,fill:'#1a8a3a'});
+lab(X(0)-14,Y(h)-6,'H','#1a8a3a');
+el('circle',{cx:X(-P),cy:Y(0),r:6,class:'pt-a'}); lab(X(-P)-12,Y(0)-10,'A','#d33');
+el('circle',{cx:X(Q),cy:Y(0),r:6,class:'pt-a'}); lab(X(Q)+14,Y(0)-10,'B','#d33');
+// 컴퍼스 (바늘=원의 중심 C, 연필=원 위의 점)
+var cx=(Q-P)/2, R=(P+Q)/2, ang=62*Math.PI/180;  // 호를 그리는 중
+var px=X(cx+R*Math.cos(ang)), py=Y(R*Math.sin(ang)), nx=X(cx), ny=Y(0);
+// 빨간 호(지금까지 그려진 자국)는 원 위에 따로 표시하지 않음 (원 자체가 파란선)
+function leg(ax,ay,bx,by,w,col){el('line',{x1:ax,y1:ay,x2:bx,y2:by,stroke:col,'stroke-width':w,'stroke-linecap':'round'});}
+var mx=(nx+px)/2,my=(ny+py)/2,dx=px-nx,dy=py-ny,d=Math.hypot(dx,dy),L=d*0.62+14;
+var hh=Math.sqrt(Math.max(L*L-d*d/4,4)); var ux=-dy/d,uy=dx/d; if(uy>0){ux=-ux;uy=-uy;}
+var hx=mx+ux*hh*0.9, hy=my+uy*hh*0.9;
+leg(nx,ny,hx,hy,7,'#8a8f98'); leg(px,py,hx,hy,7,'#8a8f98');
+// 연필(노란 부분)
+var vx=hx-px,vy=hy-py,vl=Math.hypot(vx,vy);
+leg(px+vx/vl*3,py+vy/vl*3,px+vx/vl*26,py+vy/vl*26,9,'#f2b632');
+leg(nx,ny,nx+(hx-nx)/Math.hypot(hx-nx,hy-ny)*10,ny+(hy-ny)/Math.hypot(hx-nx,hy-ny)*10,2,'#333');
+el('circle',{cx:hx,cy:hy,r:8,fill:'#6b7078'});
+leg(hx,hy,hx+ux*14,hy+uy*14,6,'#555');
+document.querySelectorAll('.tex').forEach(function(e){katex.render(e.getAttribute('data-tex'),e,{throwOnError:false});});
+</script>
+</body>
+</html>
