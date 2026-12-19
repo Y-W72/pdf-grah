@@ -76,7 +76,7 @@ textarea, input[type=text] { display: block; width: 100%; font: inherit; font-we
 .arc { stroke: #f19a1e; stroke-width: 3; fill: none; }
 .ring { fill: none; stroke: #1d62d6; stroke-width: 2.5; }
 .hint { fill: #fff; stroke: #1d62d6; stroke-width: 2; cursor: pointer; }
-.nm { font-family: "Times New Roman", serif; font-style: italic; font-size: 18px; }
+.nm { font-family: "Times New Roman", serif; font-style: normal; font-size: 18px; }
 .ml { text-align: center; font-size: 16px; line-height: 32px; white-space: nowrap; }
 .ml.o { color: #b86d00; }
 .ml.b { color: #1d62d6; }

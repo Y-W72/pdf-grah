@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>연습 탭 컴퍼스 미리보기 (실제 앱 아님)</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: #222; background: #fff; }
+[hidden] { display: none !important; }
+
+.top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid #ddd; }
+.top h1 { font-size: 18px; margin: 0; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button { font: inherit; font-size: 14px; padding: 7px 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; }
+.tabs button.on { background: #1d62d6; border-color: #1d62d6; color: #fff; font-weight: bold; }
+
+.stage { display: flex; min-height: calc(100vh - 56px); }
+.canvas { flex: 1; min-width: 0; padding: 8px; display: flex; align-items: flex-start; }
+.canvas > svg { width: 100%; height: auto; max-height: calc(100vh - 80px); background: #fff; touch-action: manipulation; }
+.side { width: 400px; flex: none; border-left: 1px solid #ddd; padding: 16px 18px; overflow-y: auto; max-height: calc(100vh - 56px); }
+.side p { line-height: 1.6; margin: 6px 0 12px; font-size: 15px; }
+.sub { font-weight: bold; color: #555; margin: 10px 0 6px; font-size: 14px; }
+.q { font-size: 24px; margin: 4px 0 12px; }
+
+.steps { list-style: none; padding: 0; margin: 10px 0; }
+.steps li { border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; color: #999; font-size: 15px; }
+.steps li.on { background: #e8f0fc; border-color: #1d62d6; color: #111; font-weight: bold; }
+.steps li.done { color: #222; }
+.steps li.done::after { content: " ✓"; color: #1a8a3a; font-weight: bold; }
+
+.row { display: flex; gap: 8px; margin: 8px 0; }
+.btn { font: inherit; font-size: 15px; padding: 9px 14px; border: 1px solid #ccc; border-radius: 8px; background: #fff; cursor: pointer; flex: 1; }
+.btn.primary { background: #1d62d6; border-color: #1d62d6; color: #fff; font-weight: bold; }
+.btn.sel { background: #fff3e0; border-color: #f0a030; font-weight: bold; }
+.btn:disabled { opacity: .4; cursor: default; }
+
+.grade { display: flex; gap: 8px; margin: 10px 0; }
+.grade div { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 14px; }
+.grade .ok { background: #e6f5ea; color: #1a7a35; }
+.grade .no { background: #fdeaea; color: #b3261e; }
+.msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; line-height: 1.6; font-size: 15px; background: #f3f3f3; }
+.msg.good { background: #e6f5ea; color: #17652e; }
+.msg.bad { background: #fdeaea; color: #8f1d17; }
+.msg.info { background: #e8f0fc; }
+.score { color: #666; font-size: 14px; margin-top: 12px; }
+
+.goals { display: flex; flex-wrap: wrap; gap: 6px; }
+.goals button { font: inherit; border: 1px solid #ccc; border-radius: 8px; background: #fff; padding: 4px 10px; cursor: pointer; }
+.goals button.sel { background: #fff3e0; border-color: #f0a030; }
+.goals button.got { border-color: #1a8a3a; }
+.goals button.got::after { content: " ✓"; color: #1a8a3a; font-weight: bold; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chips > span { background: #f3f3f3; border-radius: 6px; padding: 3px 8px; font-size: 14px; }
+.chips > span.none { background: none; color: #999; padding-left: 0; }
+
+.tbl-head { margin: 8px 0 4px; font-size: 14px; }
+.numtable { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; }
+.numtable div { text-align: center; font-size: 12px; padding: 3px 0; border: 1px solid #ddd; border-radius: 3px; background: #fff; }
+.numtable .irr { background: #f4a63a; border-color: #d98a1c; color: #000; }
+.numtable .int { background: #c9c9c9; border-color: #aaa; }
+.legend { color: #777; font-size: 13px; margin: 6px 0; }
+
+label { display: block; font-weight: bold; font-size: 14px; margin-top: 14px; }
+textarea, input[type=text] { display: block; width: 100%; font: inherit; font-weight: normal; padding: 8px; border: 1px solid #ccc; border-radius: 8px; margin-top: 6px; resize: vertical; }
+.box { background: #f7f7fb; border: 1px solid #dde; border-radius: 8px; padding: 10px 12px; margin: 10px 0; line-height: 1.9; font-size: 15px; }
+
+/* SVG */
+.axis { stroke: #333; stroke-width: 2; }
+.tick { stroke: #333; stroke-width: 1.5; }
+.tlab { font-family: "Times New Roman", serif; font-size: 15px; fill: #333; }
+.gl { stroke: #e6e6e6; stroke-width: 1; }
+.gd { fill: #bbb; }
+.gd.hot { fill: #1d62d6; }
+.pt-a { fill: #d33; }
+.pt-b { fill: #1d62d6; }
+.pt-irr { fill: #f19a1e; stroke: #b86d00; stroke-width: 1; }
+.pt-int { fill: #9a9a9a; }
+.pt-out { fill: #fff; stroke: #f19a1e; stroke-width: 2; }
+.diag { stroke: #1d62d6; stroke-width: 3; fill: none; }
+.dash { stroke: #4a7fd0; stroke-width: 1.5; stroke-dasharray: 6 5; fill: none; }
+.arc { stroke: #f19a1e; stroke-width: 3; fill: none; }
+.ring { fill: none; stroke: #1d62d6; stroke-width: 2.5; }
+.hint { fill: #fff; stroke: #1d62d6; stroke-width: 2; cursor: pointer; }
+.nm { font-family: "Times New Roman", serif; font-style: italic; font-size: 18px; }
+.ml { text-align: center; font-size: 16px; line-height: 32px; white-space: nowrap; }
+.ml.o { color: #b86d00; }
+.ml.b { color: #1d62d6; }
+.svgtxt { font-size: 14px; fill: #555; }
+foreignObject { overflow: visible; }
+.canvas > svg { cursor: crosshair; }
+
+/* 결과 */
+.result { max-width: 900px; margin: 0 auto; padding: 18px 20px 40px; }
+.result h2 { margin: 6px 0 12px; }
+.idrow { display: flex; gap: 14px; }
+.idrow label { flex: 1; margin-top: 0; }
+.warn { color: #b3261e; font-size: 14px; margin-top: 6px; }
+input.bad { border-color: #b3261e; }
+.rtable { width: 100%; border-collapse: collapse; margin-top: 14px; }
+.rtable th, .rtable td { border: 1px solid #ddd; padding: 10px 12px; vertical-align: top; text-align: left; }
+.rtable th { background: #f5f5f5; width: 90px; text-align: center; }
+.rtable .k { font-weight: bold; color: #555; }
+.rtable .none { color: #999; }
+.rtable .ans { white-space: pre-wrap; margin: 2px 0 8px; }
+
+@media (max-width: 900px) {
+  .stage { flex-direction: column; min-height: 0; }
+  .side { width: auto; border-left: 0; border-top: 1px solid #ddd; max-height: none; }
+  .canvas > svg { max-height: none; }
+}
+
+</style>
+<style>.banner{background:#fff8e1;padding:8px 18px;font-size:14px;border-bottom:1px solid #eee}</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs></svg>
+<div class="banner">미리보기입니다. 연습 1번(√13)에서 출발점 0, 꼭짓점 (3,2), 오른쪽을 고른 뒤 호를 그리는 도중입니다. 아직 실제 앱에는 반영하지 않았습니다. 아래는 문제 4(1+√8)에서 왼쪽 방향을 고른 경우도 함께 보여 줍니다.</div>
+<div style="display:flex;flex-wrap:wrap">
+<div class="canvas" style="flex:1 1 520px"><svg id="a" viewBox="0 0 780 520"></svg></div>
+<div class="canvas" style="flex:1 1 520px"><svg id="b" viewBox="0 0 780 520"></svg></div>
+</div>
+<script>
+var NS='http://www.w3.org/2000/svg';
+function el(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;}
+function compass(g,nx,ny,px,py){
+  function leg(ax,ay,bx,by,w,col){el('line',{x1:ax,y1:ay,x2:bx,y2:by,stroke:col,'stroke-width':w,'stroke-linecap':'round'},g);}
+  var dx=px-nx,dy=py-ny,d=Math.max(Math.hypot(dx,dy),20);
+  var L=d*0.62+14,hh=Math.sqrt(Math.max(L*L-d*d/4,4)),ux=-dy/d,uy=dx/d;
+  if(uy>0){ux=-ux;uy=-uy;}
+  var hx=(nx+px)/2+ux*hh*0.9,hy=(ny+py)/2+uy*hh*0.9;
+  leg(nx,ny,hx,hy,7,'#8a8f98');leg(px,py,hx,hy,7,'#8a8f98');
+  var vx=hx-px,vy=hy-py,vl=Math.hypot(vx,vy);
+  leg(px+vx/vl*3,py+vy/vl*3,px+vx/vl*26,py+vy/vl*26,9,'#f2b632');
+  var wx=hx-nx,wy=hy-ny,wl=Math.hypot(wx,wy);
+  leg(nx,ny,nx+wx/wl*10,ny+wy/wl*10,2,'#333');
+  el('circle',{cx:hx,cy:hy,r:8,fill:'#6b7078'},g);
+  leg(hx,hy,hx+ux*14,hy+uy*14,6,'#555');
+}
+function scene(id,A,Bx,By,dir,prog){
+  var svg=document.getElementById(id),x0=390,y0=440,u=44;
+  function X(v){return x0+v*u;}
+  for(var x=-8;x<=8;x++){el('line',{x1:X(x),y1:y0,x2:X(x),y2:y0-5*u,class:'gl'},svg);
+    var t=el('text',{x:X(x),y:y0+24,class:'tlab','text-anchor':'middle'},svg);t.textContent=x<0?'\u2212'+(-x):x;el('line',{x1:X(x),y1:y0-5,x2:X(x),y2:y0+5,class:'tick'},svg);}
+  for(var y=1;y<=5;y++){el('line',{x1:X(-8),y1:y0-y*u,x2:X(8),y2:y0-y*u,class:'gl'},svg);
+    for(var x2=-8;x2<=8;x2++)el('circle',{cx:X(x2),cy:y0-y*u,r:3,class:'gd'},svg);}
+  el('line',{x1:X(-8.6),y1:y0,x2:X(8.7),y2:y0,class:'axis','marker-end':'url(#arrow)'},svg);
+  var bx=Bx,by=By,N=(bx-A)*(bx-A)+by*by,R=Math.sqrt(N)*u;
+  el('rect',{x:X(Math.min(A,bx)),y:y0-by*u,width:Math.abs(bx-A)*u,height:by*u,class:'dash'},svg);
+  el('line',{x1:X(A),y1:y0,x2:X(bx),y2:y0-by*u,class:'diag'},svg);
+  var a0=Math.atan2(by,bx-A),a1=dir>0?0:Math.PI,pts=[];
+  for(var i=0;i<=60;i++){var a=a0+(a1-a0)*prog*i/60;pts.push([X(A)+R*Math.cos(a),y0-R*Math.sin(a)]);}
+  el('path',{d:'M'+pts.map(function(q){return q.join(',');}).join(' L'),class:'arc'},svg);
+  var e=pts[pts.length-1];
+  el('circle',{cx:X(A),cy:y0,r:6,class:'pt-a'},svg);
+  el('circle',{cx:X(bx),cy:y0-by*u,r:6,class:'pt-b'},svg);
+  compass(svg,X(A),y0,e[0],e[1]);
+}
+scene('a',0,3,2,1,0.55);
+scene('b',1,3,2,-1,0.5);
+</script>
+</body>
+</html>

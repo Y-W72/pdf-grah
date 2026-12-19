@@ -190,13 +190,14 @@ function prRender(arcP) {
     el('rect', { x: prX(Math.min(A, bx)), y: PG.y0 - by * PG.u, width: Math.abs(bx - A) * PG.u, height: by * PG.u, class: 'dash' }, g);
     el('line', { x1: prX(A), y1: PG.y0, x2: prX(bx), y2: PG.y0 - by * PG.u, class: 'diag' }, g);
     var N = (bx - A) * (bx - A) + by * by;
-    mlabel(g, (prX(A) + prX(bx)) / 2 - 10, PG.y0 - by * PG.u / 2 + 6, '\\overline{AB}=' + sqTex(N), 'b', 130)
+    mlabel(g, (prX(A) + prX(bx)) / 2 - 10, PG.y0 - by * PG.u / 2 + 6, '\\overline{\\mathrm{AB}}=' + sqTex(N), 'b', 130)
       .firstChild.style.background = 'rgba(255,255,255,.85)';
     if (pr.dir) {
       var R = Math.sqrt(N) * PG.u;
       var a0 = Math.atan2(by, bx - A), a1 = pr.dir > 0 ? 0 : Math.PI;
       pb = drawArc(g, arcPoints(prX(A), PG.y0, R, a0, a1, arcP));
-      el('circle', { cx: pb[0], cy: pb[1], r: 5, fill: '#f19a1e' }, g);
+      if (arcP < 1) { compass(g, prX(A), PG.y0, pb[0], pb[1]); }
+      else { el('circle', { cx: pb[0], cy: pb[1], r: 5, fill: '#f19a1e' }, g); }
       if (arcP >= 1) {
         el('circle', { cx: pb[0], cy: PG.y0, r: 6, class: 'pt-irr' }, g);
         if (pr.solved) {
@@ -518,7 +519,7 @@ var s42Anim = Animator();
 var s42Svg = $('s42-svg'), s42Static = el('g', {}, s42Svg), s42Dyn = el('g', {}, s42Svg);
 axis(s42Static, G42);
 el('line', { x1: G42.x0, y1: G42.y0, x2: G42.x0, y2: 30, class: 'axis', 'marker-end': 'url(#arrow)' }, s42Static);
-nmLabel(s42Static, G42.x0 - 14, 40, 'y', '#333');
+nmLabel(s42Static, G42.x0 - 14, 40, 'y', '#333').style.fontStyle = 'italic';
 function s42X(v) { return G42.x0 + v * G42.u; }
 function s42Render(p) {
   var g = s42Dyn; clear(g);
@@ -581,8 +582,8 @@ function s42UI() {
     var n = s42.p * s42.q;
     box.hidden = false;
     box.className = 'box blue';
-    box.innerHTML = tx('\\angle AHB = 90^\\circ') + ' (지름에 대한 원주각)이므로<br>' +
-      tx('\\triangle AOH \\backsim \\triangle HOB') + '<br>' +
+    box.innerHTML = tx('\\angle \\mathrm{AHB} = 90^\\circ') + ' (지름에 대한 원주각)이므로<br>' +
+      tx('\\triangle \\mathrm{AOH} \\backsim \\triangle \\mathrm{HOB}') + '<br>' +
       tx(s42.p + ' : h = h : ' + s42.q) + '<br>' +
       tx('h^2 = ' + s42.p + '\\times' + s42.q + ' = ' + n + ',\\quad h = ' + sqTex(n)) +
       '<div class="note">h는 원의 중심이 아니라 원점 O에서 잰 높이입니다.</div>';
